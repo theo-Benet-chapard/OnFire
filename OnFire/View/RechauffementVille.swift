@@ -78,17 +78,50 @@ struct GraphView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Évolution (1981 - 2026)")
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Évolution des températures (1981 - 2026)")
                     .font(.headline)
                     .foregroundColor(.secondary)
                 
                 if let tempValues = temp, !tempValues.isEmpty {
-                    BarsCanvas(values: tempValues.map { $0.value })
-                        .padding()
-                        .background(Color(.systemBackground))
-                        .cornerRadius(12)
-                        .shadow(color: .black.opacity(0.05), radius: 5, x: 0, y: 2)
+                    
+                    // Nettoyage des données
+                    let validData = tempValues.compactMap { item -> (year: Int, value: Double)? in
+                        guard let year = Int(item.key) else { return nil }
+                        return (year: year, value: item.value)
+                    }.sorted(by: { $0.year < $1.year })
+                    
+                    // Graphique horizontal défilant pour voir toutes les données sans crash
+                    ScrollView(.horizontal, showsIndicators: true) {
+                        HStack(alignment: .bottom, spacing: 6) {
+                            ForEach(validData, id: \.year) { item in
+                                VStack(spacing: 4) {
+                                    // La barre de température
+                                    Rectangle()
+                                        .fill(item.value > 0 ? Color.orange : Color.blue)
+                                        .frame(width: 12, height: max(10, CGFloat(abs(item.value) * 20))) // Ajustez le multiplicateur selon vos valeurs
+                                        .cornerRadius(3)
+                                    
+                                    // Afficher l'année uniquement si c'est un multiple de 10 (ex: 1980, 1990...) ou la première
+                                    if item.year % 10 == 0 || item.year == validData.first?.year {
+                                        Text(String(item.year))
+                                            .font(.system(size: 10))
+                                            .foregroundColor(.secondary)
+                                            .rotationEffect(.degrees(-45)) // Incline l'année pour qu'elle prenne moins de place
+                                            .frame(width: 30)
+                                    } else {
+                                        Text("")
+                                            .font(.system(size: 10))
+                                            .frame(width: 30)
+                                    }
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.bottom, 20) // Espace pour l'inclinaison des textes
+                    }
+                    .frame(height: 220)
+                    
                 } else {
                     Text("Aucune donnée chargée. Effectuez une recherche.")
                         .foregroundColor(.secondary)
@@ -97,12 +130,18 @@ struct GraphView: View {
                 }
             }
             .padding()
+            .background(Color(.systemBackground))
+            .cornerRadius(12)
+            .shadow(color: .black.opacity(0.05), radius: 5, x: 0, y: 2)
+            .padding(.horizontal)
         }
     }
 }
 
 // Page principale
 struct RechauffementVille: View {
+    
+    private let nasafirm : NasaFirmService = NasaFirmService()
     
     // Valeur de défaut si la localisation échoue
     private let lon_def: Double = 1.909251
