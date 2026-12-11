@@ -17,7 +17,7 @@ enum Visuel: String, CaseIterable, Identifiable {
 	
 	var icone: String{
 		switch self{
-			case .map: return "map"
+			case .map: return "map.fill"
 			case .chart: return "chart.bar.xaxis"
 		}
 	}
@@ -157,30 +157,34 @@ struct RechauffementVille: View {
     
     private let nasafirm : NasaFirmService = NasaFirmService()
     
-    // Valeur de défaut si la localisation échoue
+    //valeur par def si la loc echoue
     private let lon_def: Double = 1.909251
     private let lat_def: Double = 47.902964
     
-    // Variables indispensables pour la page
+    //var indisp pour la page
     @State private var select: Visuel = .map
     @State private var isLoading = false
     
-    // Structs et Variable pour la partie affichage et recherche
+    //struct et var pour affichage et recherche
     @State private var ville: Ville
     @State private var searchText: String = ""
     private let nasa = NasaService()
     private let nominatim = NominatimService()
     @State private var dif: Double = 0.0
     
-    // Variable pour la localisation et Maps
+    //var pour la localisation et map
     @StateObject private var locationManager = Location()
     @State private var cameraPosition: MapCameraPosition
     @State private var currentCamera: MapCamera?
     
-    // Variables pour les Graphs
+    //var pour le graphique 
     @State private var progress = 0.0
     @State private var temp: [(key: String, value: Double)]? = nil
     
+	//var pour les sheet
+	@State private var showKeyboardSheet = false
+	@State private var showMapSheet = false
+	
     // Initialisation corrigée (toutes les propriétés sont initialisées avant d'utiliser des méthodes)
     init(ville: Ville = Ville(lat: "47.902964", lon: "1.909251", name: "Orléans")) {
         _ville = State(initialValue: ville)
@@ -196,8 +200,10 @@ struct RechauffementVille: View {
         ))
     }
 
-    var body: some View {
-        VStack {
+    var body: some View{
+        VStack{
+			
+			//titre de la fonctionnalite
             Text("De combien votre ville s'est-elle réchauffée ?")
                 .font(.title)
                 .bold()
@@ -211,9 +217,7 @@ struct RechauffementVille: View {
 			}
 			.frame(height: 1)
 			
-            //Text("A \(ville.name), il y a une différence de \(dif.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2)))) degrés depuis 1981")
-            
-			//Fieldset "Emplacement"
+            //Fieldset "Emplacement"
 			//user clique sur 1 des 2 boutons pour la localisation
 			VStack(spacing: 16){
 				HtmlFieldset {
@@ -221,7 +225,7 @@ struct RechauffementVille: View {
 				}content:{
 					HStack(spacing: 12){
 						Button{
-							//lastAction = "Maps"
+							showKeyboardSheet = true
 						}label:{
 							Label("Clavier", systemImage: "keyboard")
 								.accessibilityLabel(Text("Clavier"))
@@ -230,7 +234,7 @@ struct RechauffementVille: View {
 						.buttonStyle(.borderedProminent)
 
 						Button{
-							//lastAction = "Graphics"
+							showMapSheet = true
 						}label:{
 							Label("Carte", systemImage: "map")
 								.accessibilityLabel(Text("Carte"))
@@ -239,7 +243,7 @@ struct RechauffementVille: View {
 						.buttonStyle(.bordered)
 						
 						Button{
-							Action()
+							rechercherLoc()
 						}label:{
 							Image(systemName: "magnifyingglass")
 								.font(.system(size: 16, weight: .medium))
@@ -248,163 +252,159 @@ struct RechauffementVille: View {
 								.shadow(color: .black.opacity(0.15), radius: 2, y: 1)
 						}
 					}
-					.padding(.bottom, -3)
-					.padding(.top, 5)
+					.padding(.bottom, 5)
+					.padding(.top, 15)
 				}
 
-				//Text("Selected: \(lastAction)")
-				Text("Sélectionné: ")
+				Text("Sélectionné: \(ville.name)")
 					.font(.footnote)
 					.foregroundStyle(.secondary)
 			}
 			.padding()
-			
-			//Fieldset "Resultats"
-			//user clique sur 1 des 2 boutons pour la localisation
-			VStack(spacing: 16){
-				HtmlFieldset{
-					Text("Résultats")
-				}content:{
-					
-					//choix mode affichage resultat
-					Picker("Niveau", selection: $select) {
-						ForEach(Visuel.allCases) { visuel in
-							Image(systemName: visuel.icone)
-								.accessibilityLabel(Text(visuel.rawValue))
-								.font(.system(size: 16, weight: .medium))
-								.tag(visuel)
+			//sheet 1: celle pour le clavier
+			.sheet(isPresented: $showKeyboardSheet){
+				LocKeyboardSheet{ textEmpl in
+					searchText = textEmpl
+				}
+			}
+			//sheet 2: celle pour la map
+			.sheet(isPresented: $showMapSheet){
+				LocMapSheet(ville: ville, userLocation: locationManager.userLocation) { newVille in
+					Task{
+						isLoading = true
+						defer { isLoading = false }
+						do {
+							ville = newVille
+							searchText = newVille.name
+							(temp, dif) = try await nasa.getRechauffementVille(ville: ville)
+							MajCamera()
+						} catch {
+							print("Erreur sheet carte : \(error)")
 						}
 					}
-					.pickerStyle(.segmented)
-					.padding(.horizontal)
-					.padding(.top, 20)
-										
-					//Divider() a 90% de la largeur du conteneur
-					GeometryReader { proxy in
-						Divider()
-							.frame(width: proxy.size.width * 0.90)
-							.frame(maxWidth: .infinity)
+				}
+			}
+			
+			//Fieldset "Resultats"
+			HtmlFieldset{
+				Text("Résultats")
+			}content:{
+				
+				//choix mode affichage resultat
+				Picker("Niveau", selection: $select) {
+					ForEach(Visuel.allCases) { visuel in
+						Image(systemName: visuel.icone)
+							.accessibilityLabel(Text(visuel.rawValue))
+							.font(.system(size: 16, weight: .medium))
+							.tag(visuel)
 					}
-					.frame(height: 1)
-					
-					//affichage carte/graphique
-					if select == .map {
-						MapReader { proxy in
-							Map(position: $cameraPosition) {
-								UserAnnotation()
-								Marker(ville.name, coordinate: CLLocationCoordinate2D(latitude: Double(ville.lat) ?? lat_def, longitude: Double(ville.lon) ?? lon_def))
-									.tint(.red)
-							}
-							// enlevé le MapUserLocationButton pour utiliser les buttons personalisés
-							.mapControls {
-								MapCompass()
-							}
-							.onMapCameraChange { context in
-								currentCamera = context.camera
-							}
-							// overlay: buttons pour recentrer la map sur l'emplacement choisi
-							.overlay(alignment: .bottomLeading) {
-								VStack(spacing: 0) {
-									// button pour recentrer a la position du user
-									Button { centerOnUser() } label: {
-										Image(systemName: "person.badge.location")
-											.frame(width: 44, height: 44)
-									}
-									// button pour recentrer sur l'endroit recherché
-									Divider().frame(width: 44)
-									Button { MajCamera() } label: {
-										Image(systemName: "target")
-											.frame(width: 44, height: 44)
-									}
+				}
+				.pickerStyle(.segmented)
+				.padding(.horizontal)
+				.padding(.top, 16)
+									
+				//Divider() a 90% de la largeur du conteneur
+				GeometryReader { proxy in
+					Divider()
+						.frame(width: proxy.size.width * 0.90)
+						.frame(maxWidth: .infinity)
+				}
+				.frame(height: 1)
+				
+				Text("A \(ville.name), il y a une différence de \(dif.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2)))) degrés depuis 1981")
+					//.font(.system(
+				
+				/*
+				//affichage carte/graphique
+				if select == .map {
+					MapReader { proxy in
+						Map(position: $cameraPosition) {
+							UserAnnotation()
+							Marker(ville.name, coordinate: CLLocationCoordinate2D(latitude: Double(ville.lat) ?? lat_def, longitude: Double(ville.lon) ?? lon_def))
+								.tint(.red)
+						}
+						.onMapCameraChange { context in
+							currentCamera = context.camera
+						}
+						//boutons pour recentrer la map sur l'emplacement choisi
+						.overlay(alignment: .bottomLeading) {
+							VStack(spacing: 0) {
+								// button pour recentrer a la position du user
+								Button { centerOnUser() } label: {
+									Image(systemName: "person.badge.location")
+										.frame(width: 44, height: 44)
 								}
-								.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-								.shadow(radius: 2)
-								.padding()
-								.padding(.bottom, 10)
-							}
-							// overlay: buttons pour zoomer et dezoomer
-							.overlay(alignment: .bottomTrailing) {
-								VStack(spacing: 0) {
-									Button { zoom(factor: 0.5) } label: {
-										Image(systemName: "plus.magnifyingglass")
-											.frame(width: 44, height: 44)
-									}
-									Divider().frame(width: 44)
-									Button { zoom(factor: 2) } label: {
-										Image(systemName: "minus.magnifyingglass")
-											.frame(width: 44, height: 44)
-									}
+								// button pour recentrer sur l'endroit recherché
+								Divider().frame(width: 44)
+								Button { MajCamera() } label: {
+									Image(systemName: "target")
+										.frame(width: 44, height: 44)
 								}
-								.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-								.shadow(radius: 2)
-								.padding()
-								.padding(.bottom, 10)
 							}
-							.simultaneousGesture(
-								LongPressGesture(minimumDuration: 0.8)
-									.sequenced(before: DragGesture(minimumDistance: 0))
-									.onEnded { value in
-										guard case .second(_, let dragValue?) = value else { return }
-										let location = dragValue.location
-										
-										if let coordinate = proxy.convert(location, from: .local) {
-											Task {
-												isLoading = true
-												defer { isLoading = false }
-												do {
-													if let nouvelleVille = try await nominatim.getVilleParCoordonnees(lat: coordinate.latitude, lon: coordinate.longitude) {
-														ville = nouvelleVille
-														searchText = nouvelleVille.name
-														(temp, dif) = try await nasa.getRechauffementVille(ville: ville)
-														MajCamera()
-													}
-												} catch {
-													print("Erreur appui long carte : \(error)")
+							.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+							.shadow(radius: 2)
+							.padding()
+							.padding(.bottom, 10)
+							.padding(.leading, -10)
+						}
+						//boutons pour zoomer et dezoomer
+						.overlay(alignment: .bottomTrailing) {
+							VStack(spacing: 0) {
+								Button { zoom(factor: 0.5) } label: {
+									Image(systemName: "plus.magnifyingglass")
+										.frame(width: 44, height: 44)
+								}
+								Divider().frame(width: 44)
+								Button { zoom(factor: 2) } label: {
+									Image(systemName: "minus.magnifyingglass")
+										.frame(width: 44, height: 44)
+								}
+							}
+							.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+							.shadow(radius: 2)
+							.padding()
+							.padding(.bottom, 10)
+							.padding(.trailing, -10)
+						}
+						//quand on appuie longtemps sur la map, ca selectionne l'endroit 
+						.simultaneousGesture(
+							LongPressGesture(minimumDuration: 0.8)
+								.sequenced(before: DragGesture(minimumDistance: 0))
+								.onEnded { value in
+									guard case .second(_, let dragValue?) = value else { return }
+									let location = dragValue.location
+									
+									if let coordinate = proxy.convert(location, from: .local) {
+										Task {
+											isLoading = true
+											defer { isLoading = false }
+											do {
+												if let nouvelleVille = try await nominatim.getVilleParCoordonnees(lat: coordinate.latitude, lon: coordinate.longitude) {
+													ville = nouvelleVille
+													searchText = nouvelleVille.name
+													(temp, dif) = try await nasa.getRechauffementVille(ville: ville)
+													MajCamera()
 												}
+											} catch {
+												print("Erreur appui long carte : \(error)")
 											}
 										}
 									}
-							)
-						}
-                
-                                
-					} else {
-						GraphView(temp: temp)
-					}							
-				}				
+								}
+						)
+					}
+			
+							
+				} else {
+					GraphView(temp: temp)
+				}
+				*/
 			}
 			.padding()
 
-
-
-			
-            /*
-            HStack {
-                // textfield pour rechercher la ville
-                TextField("Ex: Orléans", text: $searchText)
-                    .textFieldStyle(.roundedBorder)
-                    .textInputAutocapitalization(.words)
-                    .autocorrectionDisabled()
-                    .textContentType(.name)
-                    .submitLabel(.search)
-                    .onSubmit { Action() }
-                
-                Button {
-                    Action()
-                } label: {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 16, weight: .medium))
-                        .frame(width: 44, height: 44)
-                        .background(.thickMaterial, in: RoundedRectangle(cornerRadius: 100))
-                        .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
-                }
-            }.padding(.horizontal)
-            */
-            
-            
-            //Spacer()
+			Spacer()
         }
-		.padding(.top, -50)
+		//.padding(.top, -50)
         .overlay {
             if isLoading {
                 Color.black.opacity(0.3)
@@ -420,6 +420,249 @@ struct RechauffementVille: View {
         }
     }
     
+	//sheet 1 pour le keyboard
+	struct LocKeyboardSheet: View {
+		@Environment(\.dismiss) private var dismiss
+		@State private var text = ""
+
+		let onValidate: (String) -> Void
+
+		private var canValidate: Bool {
+			!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+		}
+
+		var body: some View {
+			VStack(spacing: 20) {
+				Text("Entrez une adresse")
+					.font(.headline)
+
+				TextField("Ex : Orléans", text: $text)
+					.textFieldStyle(.roundedBorder)
+					.submitLabel(.done)
+					.onSubmit(validate)
+
+				HStack(spacing: 12) {
+					Button("Annuler", role: .cancel) {
+						dismiss()
+					}
+					.buttonStyle(.bordered)
+
+					Button("Valider", action: validate)
+						.buttonStyle(.borderedProminent)
+						.disabled(!canValidate)
+				}
+			}
+			.padding()
+			.presentationDetents([.height(220)])
+		}
+
+		private func validate() {
+			guard canValidate else { return }
+			onValidate(text)
+			dismiss()
+		}
+	}
+	
+	//sheet 2 pour la map
+	struct LocMapSheet: View {
+		@Environment(\.dismiss) private var dismiss
+
+		private let nominatim = NominatimService()
+
+		let userLocation: CLLocationCoordinate2D?
+		let onValidate: (Ville) -> Void
+
+		@State private var selectedVille: Ville
+		@State private var hasPicked = false
+		@State private var isLoading = false
+		@State private var cameraPosition: MapCameraPosition
+		@State private var currentCamera: MapCamera?
+
+		init(ville: Ville,userLocation: CLLocationCoordinate2D?, onValidate: @escaping (Ville) -> Void){
+			self.userLocation = userLocation
+			self.onValidate = onValidate
+			_selectedVille = State(initialValue: ville)
+			_cameraPosition = State(initialValue: .region(
+				MKCoordinateRegion(
+					center: CLLocationCoordinate2D(
+						latitude: Double(ville.lat) ?? 47.902964,
+						longitude: Double(ville.lon) ?? 1.909251
+					),
+					span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
+				)
+			))
+		}
+		
+		var body: some View{
+			VStack(spacing: 20){
+				
+				Text("Appuyez longuement sur la carte pour choisir un lieu")
+					.font(.footnote)
+					.foregroundStyle(.secondary)
+				
+				mapView
+					.clipShape(RoundedRectangle(cornerRadius: 12))
+				
+				Text("Sélectionné : \(selectedVille.name)")
+					.font(.headline)				
+
+				HStack(spacing: 12) {
+					Button("Annuler", role: .cancel) {
+						dismiss()
+					}
+					.buttonStyle(.bordered)
+
+					Button("Valider", action: validate)
+						.buttonStyle(.borderedProminent)
+						.disabled(!hasPicked || isLoading)
+				}
+			}
+			.padding()
+			.presentationDetents([.large])
+		}
+
+
+		//view de la carte
+		private var mapView: some View{
+			MapReader{ proxy in
+				Map(position: $cameraPosition){
+					UserAnnotation()
+					Marker(selectedVille.name, coordinate: coordinate(of: selectedVille))
+						.tint(.red)
+				}
+				.onMapCameraChange{ context in
+					currentCamera = context.camera
+				}
+				.overlay(alignment: .bottomLeading){
+					VStack(spacing: 0){
+						
+						Button{ 
+							centerOnUser() 
+						}label:{
+							Image(systemName: "person.badge.location")
+								.accessibilityLabel("Personne avec flèche")
+								.frame(width: 44, height: 44)
+						}
+						
+						Divider().frame(width: 44)						
+						
+						Button{ 
+							centerOnSelection() 
+						}label:{
+							Image(systemName: "target")
+								.accessibilityLabel("Cible")
+								.frame(width: 44, height: 44)
+						}
+						
+					}
+					.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+					.shadow(radius: 2)
+					.padding()
+				}
+				.overlay(alignment: .bottomTrailing){
+					VStack(spacing: 0){
+						
+						Button{ zoom(factor: 0.5) } label: {
+							Image(systemName: "plus.magnifyingglass")
+								.accessibilityLabel("Loupe avec un plus à l'intérieur")
+								.frame(width: 44, height: 44)
+						}
+						
+						Divider().frame(width: 44)						
+						
+						Button{
+							zoom(factor: 2)
+						}label:{
+							Image(systemName: "minus.magnifyingglass")
+								.accessibilityLabel("Loupe avec un moins à l'intérieur")
+								.frame(width: 44, height: 44)
+						}
+					}
+					.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+					.shadow(radius: 2)
+					.padding()
+				}
+				.overlay {
+					if isLoading{
+						ProgressView()
+					}
+				}
+				.simultaneousGesture(
+					LongPressGesture(minimumDuration: 0.8)
+						.sequenced(before: DragGesture(minimumDistance: 0))
+						.onEnded{ value in
+							guard case .second(_, let dragValue?) = value,
+								  let coord = proxy.convert(dragValue.location, from: .local)
+							else{ return }
+							pickLocation(coord)
+						}
+				)
+			}
+		}
+		
+		private func pickLocation(_ coord: CLLocationCoordinate2D){
+			Task{
+				isLoading = true
+				defer{ isLoading = false }
+				do{
+					if let nouvelleVille = try await nominatim.getVilleParCoordonnees(
+						lat: coord.latitude, lon: coord.longitude) {
+						selectedVille = nouvelleVille
+						hasPicked = true
+						centerOnSelection()
+					}
+				}catch{
+					print("Erreur appui long carte : \(error)")
+				}
+			}
+		}
+		
+		private func validate() {
+			guard hasPicked else { return }
+			onValidate(selectedVille)
+			dismiss()
+		}
+		
+		private func zoom(factor: Double){
+			guard let cam = currentCamera else { return }
+			withAnimation{
+				cameraPosition = .camera(MapCamera(
+					centerCoordinate: cam.centerCoordinate,
+					distance: cam.distance * factor,
+					heading: cam.heading,
+					pitch: cam.pitch
+				))
+			}
+		}
+		
+		private func centerOnUser(){
+			guard let user = userLocation else { return }
+			withAnimation{
+				cameraPosition = .region(MKCoordinateRegion(
+					center: user,
+					span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
+				))
+			}
+		}
+		
+		private func coordinate(of ville: Ville) -> CLLocationCoordinate2D {
+			CLLocationCoordinate2D(
+				latitude: Double(ville.lat) ?? 47.902964,
+				longitude: Double(ville.lon) ?? 1.909251
+			)
+		}
+
+		private func centerOnSelection() {
+			withAnimation {
+				cameraPosition = .region(MKCoordinateRegion(
+					center: coordinate(of: selectedVille),
+					span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
+				))
+			}
+		}		
+	}
+	
+	/*
     // fonction pour recentrer la carte sur le user
     // a verifier
     private func centerOnUser() {
@@ -427,7 +670,8 @@ struct RechauffementVille: View {
             cameraPosition = .userLocation(fallback: .automatic)
         }
     }
-    
+    */
+	/*
     // fonction pour zoomer ou dezoomer la carte
     private func zoom(factor: Double) {
         guard var camera = currentCamera else { return }
@@ -436,7 +680,8 @@ struct RechauffementVille: View {
             cameraPosition = .camera(camera)
         }
     }
-    
+    */
+
     private func ChargerVille() async {
         isLoading = true
         defer { isLoading = false }
@@ -461,11 +706,11 @@ struct RechauffementVille: View {
         }
     }
     
-    private func Action() {
-        Task {
+    private func rechercherLoc(){
+        Task{
             isLoading = true
-            defer { isLoading = false }
-            do {
+            defer{ isLoading = false }
+            do{
                 if let resultatVille = try await nominatim.getVille(ville: searchText) {
                     ville = resultatVille
                     (temp, dif) = try await nasa.getRechauffementVille(ville: ville)
@@ -473,7 +718,7 @@ struct RechauffementVille: View {
                     guard !Task.isCancelled else { return }
                     MajCamera()
                 }
-            } catch {
+            }catch{
                 print("Error : \(error)")
             }
         }
