@@ -1,12 +1,10 @@
 import SwiftUI
 
-
 struct PageChargement: View {
     @State private var animationAmount = 1.0
     
     @State private var navigate = false
 
-    
     private func startAnimation(){
         withAnimation(.easeInOut(duration:1).repeatForever(autoreverses: false)){
             animationAmount += 1
@@ -26,10 +24,12 @@ struct PageChargement: View {
                     .overlay { animatedRing }
                     .foregroundColor(.secondary)
                     .shadow(radius:7)
-                    .onAppear(perform: startAnimation).task {
-                        try? await Task.sleep(for: .seconds(5))
+                    .onAppear(perform: startAnimation)
+					.task{
+                        try? await Task.sleep(for: .seconds(0.5))
                         navigate = true
-                    }.navigationDestination(isPresented: $navigate){
+                    }
+					.navigationDestination(isPresented: $navigate){
                         MainTabView().navigationBarBackButtonHidden(true)
                     }
         }

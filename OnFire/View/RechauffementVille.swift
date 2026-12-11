@@ -4,9 +4,23 @@ import CoreLocation
 import Combine
 
 // Choisir entre la Map ou le Graphic
+/*
 enum Visuel: String, CaseIterable, Identifiable {
     case map = "Maps", graph = "Graphics"
     var id: Self { self }
+}
+*/
+enum Visuel: String, CaseIterable, Identifiable {
+    case map = "carte", chart = "graphique"
+    
+	var id: Self { self }
+	
+	var icone: String{
+		switch self{
+			case .map: return "map"
+			case .chart: return "chart.bar.xaxis"
+		}
+	}
 }
 
 // Partie pour la localisation
@@ -189,16 +203,182 @@ struct RechauffementVille: View {
                 .bold()
                 .multilineTextAlignment(.center)
             
-            Text("A \(ville.name), il y a une différence de \(dif.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2)))) degrés depuis 1981")
+			//Divider() a 90% de la largeur de l'ecran
+			GeometryReader { proxy in
+				Divider()
+					.frame(width: proxy.size.width * 0.90)
+					.frame(maxWidth: .infinity)
+			}
+			.frame(height: 1)
+			
+            //Text("A \(ville.name), il y a une différence de \(dif.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2)))) degrés depuis 1981")
             
-            Picker("Niveau", selection: $select) {
-                ForEach(Visuel.allCases) { visuel in
-                    Text(visuel.rawValue).tag(visuel)
-                }
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
-            
+			//Fieldset "Emplacement"
+			//user clique sur 1 des 2 boutons pour la localisation
+			VStack(spacing: 16){
+				HtmlFieldset {
+					Text("Emplacement")
+				}content:{
+					HStack(spacing: 12){
+						Button{
+							//lastAction = "Maps"
+						}label:{
+							Label("Clavier", systemImage: "keyboard")
+								.accessibilityLabel(Text("Clavier"))
+								.frame(maxWidth: .infinity)
+						}
+						.buttonStyle(.borderedProminent)
+
+						Button{
+							//lastAction = "Graphics"
+						}label:{
+							Label("Carte", systemImage: "map")
+								.accessibilityLabel(Text("Carte"))
+								.frame(maxWidth: .infinity)
+						}
+						.buttonStyle(.bordered)
+						
+						Button{
+							Action()
+						}label:{
+							Image(systemName: "magnifyingglass")
+								.font(.system(size: 16, weight: .medium))
+								.frame(width: 35, height: 35)
+								.background(.thickMaterial, in: RoundedRectangle(cornerRadius: 75))
+								.shadow(color: .black.opacity(0.15), radius: 2, y: 1)
+						}
+					}
+					.padding(.bottom, -3)
+					.padding(.top, 5)
+				}
+
+				//Text("Selected: \(lastAction)")
+				Text("Sélectionné: ")
+					.font(.footnote)
+					.foregroundStyle(.secondary)
+			}
+			.padding()
+			
+			//Fieldset "Resultats"
+			//user clique sur 1 des 2 boutons pour la localisation
+			VStack(spacing: 16){
+				HtmlFieldset{
+					Text("Résultats")
+				}content:{
+					
+					//choix mode affichage resultat
+					Picker("Niveau", selection: $select) {
+						ForEach(Visuel.allCases) { visuel in
+							Image(systemName: visuel.icone)
+								.accessibilityLabel(Text(visuel.rawValue))
+								.font(.system(size: 16, weight: .medium))
+								.tag(visuel)
+						}
+					}
+					.pickerStyle(.segmented)
+					.padding(.horizontal)
+					.padding(.top, 20)
+										
+					//Divider() a 90% de la largeur du conteneur
+					GeometryReader { proxy in
+						Divider()
+							.frame(width: proxy.size.width * 0.90)
+							.frame(maxWidth: .infinity)
+					}
+					.frame(height: 1)
+					
+					//affichage carte/graphique
+					if select == .map {
+						MapReader { proxy in
+							Map(position: $cameraPosition) {
+								UserAnnotation()
+								Marker(ville.name, coordinate: CLLocationCoordinate2D(latitude: Double(ville.lat) ?? lat_def, longitude: Double(ville.lon) ?? lon_def))
+									.tint(.red)
+							}
+							// enlevé le MapUserLocationButton pour utiliser les buttons personalisés
+							.mapControls {
+								MapCompass()
+							}
+							.onMapCameraChange { context in
+								currentCamera = context.camera
+							}
+							// overlay: buttons pour recentrer la map sur l'emplacement choisi
+							.overlay(alignment: .bottomLeading) {
+								VStack(spacing: 0) {
+									// button pour recentrer a la position du user
+									Button { centerOnUser() } label: {
+										Image(systemName: "person.badge.location")
+											.frame(width: 44, height: 44)
+									}
+									// button pour recentrer sur l'endroit recherché
+									Divider().frame(width: 44)
+									Button { MajCamera() } label: {
+										Image(systemName: "target")
+											.frame(width: 44, height: 44)
+									}
+								}
+								.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+								.shadow(radius: 2)
+								.padding()
+								.padding(.bottom, 10)
+							}
+							// overlay: buttons pour zoomer et dezoomer
+							.overlay(alignment: .bottomTrailing) {
+								VStack(spacing: 0) {
+									Button { zoom(factor: 0.5) } label: {
+										Image(systemName: "plus.magnifyingglass")
+											.frame(width: 44, height: 44)
+									}
+									Divider().frame(width: 44)
+									Button { zoom(factor: 2) } label: {
+										Image(systemName: "minus.magnifyingglass")
+											.frame(width: 44, height: 44)
+									}
+								}
+								.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+								.shadow(radius: 2)
+								.padding()
+								.padding(.bottom, 10)
+							}
+							.simultaneousGesture(
+								LongPressGesture(minimumDuration: 0.8)
+									.sequenced(before: DragGesture(minimumDistance: 0))
+									.onEnded { value in
+										guard case .second(_, let dragValue?) = value else { return }
+										let location = dragValue.location
+										
+										if let coordinate = proxy.convert(location, from: .local) {
+											Task {
+												isLoading = true
+												defer { isLoading = false }
+												do {
+													if let nouvelleVille = try await nominatim.getVilleParCoordonnees(lat: coordinate.latitude, lon: coordinate.longitude) {
+														ville = nouvelleVille
+														searchText = nouvelleVille.name
+														(temp, dif) = try await nasa.getRechauffementVille(ville: ville)
+														MajCamera()
+													}
+												} catch {
+													print("Erreur appui long carte : \(error)")
+												}
+											}
+										}
+									}
+							)
+						}
+                
+                                
+					} else {
+						GraphView(temp: temp)
+					}							
+				}				
+			}
+			.padding()
+
+
+
+			
+            /*
             HStack {
                 // textfield pour rechercher la ville
                 TextField("Ex: Orléans", text: $searchText)
@@ -219,92 +399,12 @@ struct RechauffementVille: View {
                         .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
                 }
             }.padding(.horizontal)
+            */
             
-            if select == .map {
-                MapReader { proxy in
-                    Map(position: $cameraPosition) {
-                        UserAnnotation()
-                        Marker(ville.name, coordinate: CLLocationCoordinate2D(latitude: Double(ville.lat) ?? lat_def, longitude: Double(ville.lon) ?? lon_def))
-                            .tint(.red)
-                    }
-                    // enlevé le MapUserLocationButton pour utiliser les buttons personalisés
-                    .mapControls {
-                        MapCompass()
-                    }
-                    .onMapCameraChange { context in
-                        currentCamera = context.camera
-                    }
-                    // overlay: buttons pour recentrer la map sur l'emplacement choisi
-                    .overlay(alignment: .bottomLeading) {
-                        VStack(spacing: 0) {
-                            // button pour recentrer a la position du user
-                            Button { centerOnUser() } label: {
-                                Image(systemName: "location.fill")
-                                    .frame(width: 44, height: 44)
-                            }
-                            // button pour recentrer sur l'endroit recherché
-                            Divider().frame(width: 44)
-                            Button { MajCamera() } label: {
-                                Image(systemName: "mappin.and.ellipse")
-                                    .frame(width: 44, height: 44)
-                            }
-                        }
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-                        .shadow(radius: 2)
-                        .padding()
-                    }
-                    // overlay: buttons pour zoomer et dezoomer
-                    .overlay(alignment: .bottomTrailing) {
-                        VStack(spacing: 0) {
-                            Button { zoom(factor: 0.5) } label: {
-                                Image(systemName: "plus")
-                                    .frame(width: 44, height: 44)
-                            }
-                            Divider().frame(width: 44)
-                            Button { zoom(factor: 2) } label: {
-                                Image(systemName: "minus")
-                                    .frame(width: 44, height: 44)
-                            }
-                        }
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-                        .shadow(radius: 2)
-                        .padding()
-                    }
-                    .simultaneousGesture(
-                        LongPressGesture(minimumDuration: 0.8)
-                            .sequenced(before: DragGesture(minimumDistance: 0))
-                            .onEnded { value in
-                                guard case .second(_, let dragValue?) = value else { return }
-                                let location = dragValue.location
-                                
-                                if let coordinate = proxy.convert(location, from: .local) {
-                                    Task {
-                                        isLoading = true
-                                        defer { isLoading = false }
-                                        do {
-                                            if let nouvelleVille = try await nominatim.getVilleParCoordonnees(lat: coordinate.latitude, lon: coordinate.longitude) {
-                                                ville = nouvelleVille
-                                                searchText = nouvelleVille.name
-                                                (temp, dif) = try await nasa.getRechauffementVille(ville: ville)
-                                                MajCamera()
-                                            }
-                                        } catch {
-                                            print("Erreur appui long carte : \(error)")
-                                        }
-                                    }
-                                }
-                            }
-                    )
-                }
-                
-                                
-            } else {
-                GraphView(temp: temp)
-            }
             
-            Spacer()
+            //Spacer()
         }
-        
+		.padding(.top, -50)
         .overlay {
             if isLoading {
                 Color.black.opacity(0.3)
@@ -317,35 +417,7 @@ struct RechauffementVille: View {
         }
         .task() {
             await ChargerVille()
-            /*
-            guard !searchText.isEmpty, searchText != ville.name else { return }
-            
-            try? await Task.sleep(for: .milliseconds(1000))
-            guard !Task.isCancelled else { return }
-            
-            isLoading = true
-            defer { isLoading = false }
-            do {
-                if let resultatVille = try await nominatim.getVille(ville: searchText) {
-                    ville = resultatVille
-                    (temp, dif) = try await nasa.getRechauffementVille(ville: ville)
-                    MajCamera()
-                }
-            } catch {
-                print("Erreur recherche API : \(error)")
-            }
-             */
         }
-        /*
-        .onChange(of: locationManager.userLocation) { newLocation in
-            if let coordinate = newLocation {
-                Task {
-                    await ChargerVilleCoordonnees(lat: coordinate.latitude, lon: coordinate.longitude)
-                    MajCamera()
-                }
-            }
-        }
-         */
     }
     
     // fonction pour recentrer la carte sur le user
@@ -419,3 +491,6 @@ struct RechauffementVille: View {
         )
     }
 }
+
+
+
