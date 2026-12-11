@@ -1,7 +1,7 @@
 import Foundation
 
 class NasaFirmService{
-    func getFeux(ville: Ville, date: String) async throws -> [Feux]{
+    func getFeux(ville: Ville, debut: String, Fin: String) async throws -> [Feux]{
         let marge = 0.5
         
         guard let lat = Double(ville.lat),
@@ -20,9 +20,8 @@ class NasaFirmService{
             fatalError("La clé API NASA n'est pas définie dans le fichier de configuration ou le Info.plist")
         }
         
-        print(apiKey)
                 
-        let url = URL(string: "https://firms.modaps.eosdis.nasa.gov/api/area/csv/\(apiKey)/VIIRS_SNPP_SP/\(boundingBox)/5/\(date)")!
+        let url = URL(string: "https://firms.modaps.eosdis.nasa.gov/api/area/csv/\(apiKey)/VIIRS_SNPP_SP/\(boundingBox)/5/\(debut)")!
                 
         let (data, response) = try await URLSession.shared.data(from: url)
         
