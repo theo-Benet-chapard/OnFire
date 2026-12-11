@@ -2,14 +2,9 @@ import SwiftUI
 import MapKit
 import CoreLocation
 import Combine
+import Charts
 
 // Choisir entre la Map ou le Graphic
-/*
-enum Visuel: String, CaseIterable, Identifiable {
-    case map = "Maps", graph = "Graphics"
-    var id: Self { self }
-}
-*/
 enum Visuel: String, CaseIterable, Identifiable {
     case map = "carte", chart = "graphique"
     
@@ -48,109 +43,195 @@ extension CLLocationCoordinate2D: Equatable {
     }
 }
 
-// La view du Graphic
-struct BarsCanvas: View {
-    let values: [Double]
+//============================================ GRAPHIQUE ============================================
+//affichage du graphique des resultats
 
-    var body: some View {
-        Canvas { context, size in
-            guard !values.isEmpty else { return }
-            
-            let minVal = values.min() ?? 0
-            let maxVal = values.max() ?? 1
-            let range = max(maxVal - minVal, 0.001)
-            
-            let gap: CGFloat = 2
-            let totalGaps = gap * CGFloat(max(0, values.count - 1))
-            let width = max(1, (size.width - totalGaps) / CGFloat(values.count))
-            
-            for (i, v) in values.enumerated() {
-                let normalized = (v - minVal) / range
-                let h = max(4, size.height * CGFloat(normalized))
-                
-                let rect = CGRect(
-                    x: CGFloat(i) * (width + gap),
-                    y: size.height - h,
-                    width: width,
-                    height: h
-                )
-                
-                let color: Color = normalized > 0.5 ? .orange : .blue
-                
-                context.fill(
-                    Path(roundedRect: rect, cornerRadius: min(width / 3, 2)),
-                    with: .color(color)
-                )
-            }
-        }
-        .frame(height: 180)
-    }
+struct TempPoint: Identifiable{
+    let year: Int
+    let value: Double
+    var id: Int { year }
 }
 
+//card affichee sur la page
 struct GraphView: View {
     let temp: [(key: String, value: Double)]?
 
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Évolution des températures (1981 - 2026)")
-                    .font(.headline)
-                    .foregroundColor(.secondary)
-                
-                if let tempValues = temp, !tempValues.isEmpty {
-                    
-                    // Nettoyage des données
-                    let validData = tempValues.compactMap { item -> (year: Int, value: Double)? in
-                        guard let year = Int(item.key) else { return nil }
-                        return (year: year, value: item.value)
-                    }.sorted(by: { $0.year < $1.year })
-                    
-                    // Graphique horizontal défilant pour voir toutes les données sans crash
-                    ScrollView(.horizontal, showsIndicators: true) {
-                        HStack(alignment: .bottom, spacing: 6) {
-                            ForEach(validData, id: \.year) { item in
-                                VStack(spacing: 4) {
-                                    // La barre de température
-                                    Rectangle()
-                                        .fill(item.value > 0 ? Color.orange : Color.blue)
-                                        .frame(width: 12, height: max(10, CGFloat(abs(item.value) * 20))) // Ajustez le multiplicateur selon vos valeurs
-                                        .cornerRadius(3)
-                                    
-                                    // Afficher l'année uniquement si c'est un multiple de 10 (ex: 1980, 1990...) ou la première
-                                    if item.year % 10 == 0 || item.year == validData.first?.year {
-                                        Text(String(item.year))
-                                            .font(.system(size: 10))
-                                            .foregroundColor(.secondary)
-                                            .rotationEffect(.degrees(-45)) // Incline l'année pour qu'elle prenne moins de place
-                                            .frame(width: 30)
-                                    } else {
-                                        Text("")
-                                            .font(.system(size: 10))
-                                            .frame(width: 30)
-                                    }
-                                }
-                            }
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.bottom, 20) // Espace pour l'inclinaison des textes
-                    }
-                    .frame(height: 220)
-                    
-                } else {
-                    Text("Aucune donnée chargée. Effectuez une recherche.")
-                        .foregroundColor(.secondary)
-                        .frame(height: 180)
-                        .frame(maxWidth: .infinity, alignment: .center)
+	@State private var showFullScreen = false
+
+	private var data: [TempPoint]{
+		let points = (temp ?? [])
+			.compactMap{ item -> TempPoint? in
+				guard item.key.count >= 4,
+					  let year = Int(item.key.prefix(4)),
+					  (1900...2100).contains(year),
+					  item.value.isFinite
+				else{ return nil }
+				return TempPoint(year: year, value: item.value)
+			}
+			
+			// one point per year (average if there are several)
+			return Dictionary(grouping: points, by: \.year)
+				.map { year, group in
+					TempPoint(year: year,
+							  value: group.map(\.value).reduce(0, +) / Double(group.count))
+			}			
+			.sorted{
+				$0.year < $1.year
+			}
+	}
+
+    var body: some View{
+		
+        VStack(alignment: .leading, spacing: 16){
+			
+            HStack{
+				
+                Text("Évolution des températures 1981 - 2025")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+
+                if !data.isEmpty {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+						.accessibilityLabel(Text("symbole plein écran"))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
             }
-            .padding()
-            .background(Color(.systemBackground))
-            .cornerRadius(12)
-            .shadow(color: .black.opacity(0.05), radius: 5, x: 0, y: 2)
-            .padding(.horizontal)
+
+            if data.isEmpty{
+                Text("Aucune donnée chargée. Effectuez une recherche.")
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 180)
+            }else{
+                TemperatureChart(data: data)
+                    .frame(height: 220)
+            }
+        }
+        .padding()
+        .background(Color(.systemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .shadow(color: .black.opacity(0.05), radius: 5, x: 0, y: 2)
+        .padding(.horizontal)
+        .contentShape(Rectangle())
+        .onTapGesture{
+            if !data.isEmpty { showFullScreen = true }
+        }
+        .fullScreenCover(isPresented: $showFullScreen){
+            FullScreenGraph(data: data)
         }
     }
 }
+
+//le graphique en lui meme
+struct TemperatureChart: View{
+	
+    let data: [TempPoint]
+
+    // one label every 5 years (as strings, to match the category axis)
+    private var xTicks: [String]{
+        data.map(\.year).filter{
+			$0 % 5 == 0 
+		}
+		.map(String.init)
+    }
+
+	private var yTicks: [Double] {
+        Array(stride(from: yDomain.lowerBound, through: yDomain.upperBound, by: 0.5))
+    }
+
+	private var average: Double{
+		data.isEmpty ? 0 : data.map(\.value).reduce(0, +) / Double(data.count)
+	}
+
+	private func barColor(for point: TempPoint) -> Color {
+		if point.id == data.first?.id{
+			return Color(.purple)
+		}else if point.id == data.last?.id{
+			return Color(.red)
+		}
+		return point.value > average ? Color.orange : Color.blue
+    }
+
+	// Y range rounded to multiples of 2 (e.g. 9.1...13.0 becomes 8...14)
+    private var yDomain: ClosedRange<Double> {
+        let lo = data.map(\.value).min() ?? 0
+        let hi = data.map(\.value).max() ?? 1
+        return (floor(lo / 2) * 2)...(ceil(hi / 2) * 2)
+    }
+
+    var body: some View{
+		
+        Chart(data){ point in
+		
+            BarMark(
+                x: .value("Année", String(point.year)),
+				yStart: .value("Base", yDomain.lowerBound),
+                yEnd: .value("Température", point.value)
+            )
+			//.foregroundStyle(point.value > average ? Color.orange : Color.blue)
+			.foregroundStyle(barColor(for: point))
+			
+            .cornerRadius(2)
+        }
+		.chartPlotStyle{ plot in
+					plot.clipped()
+		}
+        .chartXAxis{
+			AxisMarks{ value in
+				if let year = value.as(String.self), xTicks.contains(year){
+					AxisGridLine()
+					AxisValueLabel(orientation: .vertical)
+				}
+			}
+		}	
+		.chartYScale(domain: yDomain)
+		.chartYAxis{
+			AxisMarks(values: yTicks){ value in
+				AxisGridLine()
+				AxisValueLabel{
+					if let v = value.as(Double.self){
+						Text("\(v.formatted(.number.precision(.fractionLength(1))))°")
+					}
+				}
+			}	
+		}
+		
+    }
+	
+} 
+
+//affichage plein ecran
+struct FullScreenGraph: View{
+	
+    let data: [TempPoint]
+	
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View{
+		
+        NavigationStack{
+			
+            TemperatureChart(data: data)
+                .padding()
+                .navigationTitle("Évolution des températures")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar{
+					
+                    ToolbarItem(placement: .topBarTrailing){
+						
+                        Button("Fermer"){
+							dismiss() 
+						}						
+                    }					
+                }
+        }
+    }
+}
+
+//===================================================================================================
 
 // Page principale
 struct RechauffementVille: View {
@@ -185,6 +266,10 @@ struct RechauffementVille: View {
 	@State private var showKeyboardSheet = false
 	@State private var showMapSheet = false
 	
+	//var pour le resultat sous forme de map
+	@State private var selectedYear = 1981
+	
+	
     // Initialisation corrigée (toutes les propriétés sont initialisées avant d'utiliser des méthodes)
     init(ville: Ville = Ville(lat: "47.902964", lon: "1.909251", name: "Orléans")) {
         _ville = State(initialValue: ville)
@@ -202,15 +287,18 @@ struct RechauffementVille: View {
 
     var body: some View{
         VStack{
-			
+	
 			//titre de la fonctionnalite
             Text("De combien votre ville s'est-elle réchauffée ?")
                 .font(.title)
                 .bold()
                 .multilineTextAlignment(.center)
+				.lineLimit(nil)
+				.fixedSize(horizontal: false, vertical: true)
+				.frame(maxWidth: .infinity)
             
 			//Divider() a 90% de la largeur de l'ecran
-			GeometryReader { proxy in
+			GeometryReader{ proxy in
 				Divider()
 					.frame(width: proxy.size.width * 0.90)
 					.frame(maxWidth: .infinity)
@@ -220,7 +308,7 @@ struct RechauffementVille: View {
             //Fieldset "Emplacement"
 			//user clique sur 1 des 2 boutons pour la localisation
 			VStack(spacing: 16){
-				HtmlFieldset {
+				HtmlFieldset{
 					Text("Emplacement")
 				}content:{
 					HStack(spacing: 12){
@@ -291,8 +379,8 @@ struct RechauffementVille: View {
 			}content:{
 				
 				//choix mode affichage resultat
-				Picker("Niveau", selection: $select) {
-					ForEach(Visuel.allCases) { visuel in
+				Picker("Niveau", selection: $select){
+					ForEach(Visuel.allCases){ visuel in
 						Image(systemName: visuel.icone)
 							.accessibilityLabel(Text(visuel.rawValue))
 							.font(.system(size: 16, weight: .medium))
@@ -304,109 +392,52 @@ struct RechauffementVille: View {
 				.padding(.top, 16)
 									
 				//Divider() a 90% de la largeur du conteneur
-				GeometryReader { proxy in
+				GeometryReader{ proxy in
 					Divider()
 						.frame(width: proxy.size.width * 0.90)
 						.frame(maxWidth: .infinity)
 				}
 				.frame(height: 1)
 				
-				Text("A \(ville.name), il y a une différence de \(dif.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2)))) degrés depuis 1981")
-					//.font(.system(
-				
-				/*
+				Text("A \(ville.name), il y a une différence de \(dif.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2))))° depuis 1981")
+					.multilineTextAlignment(.center)
+					.lineLimit(nil)
+					.fixedSize(horizontal: false, vertical: true)
+					.frame(maxWidth: .infinity)
+								
 				//affichage carte/graphique
-				if select == .map {
-					MapReader { proxy in
-						Map(position: $cameraPosition) {
-							UserAnnotation()
-							Marker(ville.name, coordinate: CLLocationCoordinate2D(latitude: Double(ville.lat) ?? lat_def, longitude: Double(ville.lon) ?? lon_def))
-								.tint(.red)
-						}
-						.onMapCameraChange { context in
-							currentCamera = context.camera
-						}
-						//boutons pour recentrer la map sur l'emplacement choisi
-						.overlay(alignment: .bottomLeading) {
-							VStack(spacing: 0) {
-								// button pour recentrer a la position du user
-								Button { centerOnUser() } label: {
-									Image(systemName: "person.badge.location")
-										.frame(width: 44, height: 44)
-								}
-								// button pour recentrer sur l'endroit recherché
-								Divider().frame(width: 44)
-								Button { MajCamera() } label: {
-									Image(systemName: "target")
-										.frame(width: 44, height: 44)
-								}
+				if select == .map{
+
+					GeometryReader { proxy in
+						Picker("SelectionAnneeCarte", selection: $selectedYear) {
+							ForEach(1981...2025, id: \.self) { year in
+								Text("Année \(year.formatted(.number.grouping(.never)))")
+									.tag(year)
 							}
-							.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-							.shadow(radius: 2)
-							.padding()
-							.padding(.bottom, 10)
-							.padding(.leading, -10)
 						}
-						//boutons pour zoomer et dezoomer
-						.overlay(alignment: .bottomTrailing) {
-							VStack(spacing: 0) {
-								Button { zoom(factor: 0.5) } label: {
-									Image(systemName: "plus.magnifyingglass")
-										.frame(width: 44, height: 44)
-								}
-								Divider().frame(width: 44)
-								Button { zoom(factor: 2) } label: {
-									Image(systemName: "minus.magnifyingglass")
-										.frame(width: 44, height: 44)
-								}
-							}
-							.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-							.shadow(radius: 2)
-							.padding()
-							.padding(.bottom, 10)
-							.padding(.trailing, -10)
-						}
-						//quand on appuie longtemps sur la map, ca selectionne l'endroit 
-						.simultaneousGesture(
-							LongPressGesture(minimumDuration: 0.8)
-								.sequenced(before: DragGesture(minimumDistance: 0))
-								.onEnded { value in
-									guard case .second(_, let dragValue?) = value else { return }
-									let location = dragValue.location
-									
-									if let coordinate = proxy.convert(location, from: .local) {
-										Task {
-											isLoading = true
-											defer { isLoading = false }
-											do {
-												if let nouvelleVille = try await nominatim.getVilleParCoordonnees(lat: coordinate.latitude, lon: coordinate.longitude) {
-													ville = nouvelleVille
-													searchText = nouvelleVille.name
-													(temp, dif) = try await nasa.getRechauffementVille(ville: ville)
-													MajCamera()
-												}
-											} catch {
-												print("Erreur appui long carte : \(error)")
-											}
-										}
-									}
-								}
-						)
+						.pickerStyle(.menu)
+						.frame(width: proxy.size.width * 0.90)
+						.background(.thickMaterial, in: RoundedRectangle(cornerRadius: 15))
+						.shadow(color: .black.opacity(0.15), radius: 1, y: 0.5)
+						.frame(maxWidth: .infinity, maxHeight: .infinity)
 					}
-			
-							
-				} else {
+					.frame(height: 44)
+					
+					//voir ce que le prof veut dire par "avec des cartes, une par année, avec plusieurs cartes par ligne selon la taille de l’écran"
+					
+				}else{
+
 					GraphView(temp: temp)
+
 				}
-				*/
+				
 			}
 			.padding()
 
 			Spacer()
         }
-		//.padding(.top, -50)
-        .overlay {
-            if isLoading {
+        .overlay{
+            if isLoading{
                 Color.black.opacity(0.3)
                     .ignoresSafeArea()
                 ProgressView("Chargement...")
@@ -415,24 +446,26 @@ struct RechauffementVille: View {
                     .cornerRadius(12)
             }
         }
-        .task() {
+        .task(){
             await ChargerVille()
         }
     }
     
+	//============================================ SHEETS ============================================
+	
 	//sheet 1 pour le keyboard
-	struct LocKeyboardSheet: View {
+	struct LocKeyboardSheet: View{
 		@Environment(\.dismiss) private var dismiss
 		@State private var text = ""
 
 		let onValidate: (String) -> Void
 
-		private var canValidate: Bool {
+		private var canValidate: Bool{
 			!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 		}
 
-		var body: some View {
-			VStack(spacing: 20) {
+		var body: some View{
+			VStack(spacing: 20){
 				Text("Entrez une adresse")
 					.font(.headline)
 
@@ -441,7 +474,7 @@ struct RechauffementVille: View {
 					.submitLabel(.done)
 					.onSubmit(validate)
 
-				HStack(spacing: 12) {
+				HStack(spacing: 12){
 					Button("Annuler", role: .cancel) {
 						dismiss()
 					}
@@ -464,7 +497,7 @@ struct RechauffementVille: View {
 	}
 	
 	//sheet 2 pour la map
-	struct LocMapSheet: View {
+	struct LocMapSheet: View{
 		@Environment(\.dismiss) private var dismiss
 
 		private let nominatim = NominatimService()
@@ -582,7 +615,7 @@ struct RechauffementVille: View {
 					.shadow(radius: 2)
 					.padding()
 				}
-				.overlay {
+				.overlay{
 					if isLoading{
 						ProgressView()
 					}
@@ -617,7 +650,7 @@ struct RechauffementVille: View {
 			}
 		}
 		
-		private func validate() {
+		private func validate(){
 			guard hasPicked else { return }
 			onValidate(selectedVille)
 			dismiss()
@@ -652,7 +685,7 @@ struct RechauffementVille: View {
 			)
 		}
 
-		private func centerOnSelection() {
+		private func centerOnSelection(){
 			withAnimation {
 				cameraPosition = .region(MKCoordinateRegion(
 					center: coordinate(of: selectedVille),
@@ -662,26 +695,8 @@ struct RechauffementVille: View {
 		}		
 	}
 	
-	/*
-    // fonction pour recentrer la carte sur le user
-    // a verifier
-    private func centerOnUser() {
-        withAnimation(.easeInOut(duration: 0.5)) {
-            cameraPosition = .userLocation(fallback: .automatic)
-        }
-    }
-    */
-	/*
-    // fonction pour zoomer ou dezoomer la carte
-    private func zoom(factor: Double) {
-        guard var camera = currentCamera else { return }
-        camera.distance = min(max(camera.distance * factor, 200), 40_000_000)
-        withAnimation(.easeInOut(duration: 0.3)) {
-            cameraPosition = .camera(camera)
-        }
-    }
-    */
-
+	//================================================================================================
+	
     private func ChargerVille() async {
         isLoading = true
         defer { isLoading = false }
