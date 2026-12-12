@@ -3,6 +3,7 @@ import MapKit
 import CoreLocation
 import Combine
 import Charts
+import SwiftData
 
 // Choisir entre la Map ou le Graphic
 enum Visuel: String, CaseIterable, Identifiable {
@@ -16,31 +17,6 @@ enum Visuel: String, CaseIterable, Identifiable {
 			case .chart: return "chart.bar.xaxis"
 		}
 	}
-}
-
-// Partie pour la localisation
-class Location: NSObject, ObservableObject, CLLocationManagerDelegate {
-    let manager = CLLocationManager()
-    @Published var userLocation: CLLocationCoordinate2D?
-
-    override init() {
-        super.init()
-        manager.delegate = self
-        manager.requestWhenInUseAuthorization()
-        manager.startUpdatingLocation()
-    }
-
-    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard let location = locations.last else { return }
-        userLocation = location.coordinate
-        manager.stopUpdatingLocation()
-    }
-}
-
-extension CLLocationCoordinate2D: Equatable {
-    public static func == (lhs: CLLocationCoordinate2D, rhs: CLLocationCoordinate2D) -> Bool {
-        return lhs.latitude == rhs.latitude && lhs.longitude == rhs.longitude
-    }
 }
 
 //============================================ GRAPHIQUE ============================================
@@ -236,6 +212,10 @@ struct FullScreenGraph: View{
 // Page principale
 struct RechauffementVille: View {
     
+    // Variable pour les favories
+    @Environment(\.modelContext) private var context
+    @Query private var favoris: [VilleFavorite]
+    
     private let nasafirm : NasaFirmService = NasaFirmService()
     
     //valeur par def si la loc echoue
@@ -271,9 +251,9 @@ struct RechauffementVille: View {
 	
 	
     // Initialisation corrigée (toutes les propriétés sont initialisées avant d'utiliser des méthodes)
-    init(ville: Ville = Ville(lat: "47.902964", lon: "1.909251", name: "Orléans")) {
+    init(ville: Ville = Ville(lat: "47.902964", lon: "1.909251", city: "Orléans")) {
         _ville = State(initialValue: ville)
-        _searchText = State(initialValue: ville.name)
+        _searchText = State(initialValue: ville.city)
         _cameraPosition = State(initialValue: .region(
             MKCoordinateRegion(
                 center: CLLocationCoordinate2D(
@@ -296,6 +276,16 @@ struct RechauffementVille: View {
 				.lineLimit(nil)
 				.fixedSize(horizontal: false, vertical: true)
 				.frame(maxWidth: .infinity)
+            
+            Button {
+                    let nouveauFavori = VilleFavorite(city: ville.city, lat: ville.lat, lon: ville.lon)
+                    context.insert(nouveauFavori) // Ajoute aux favoris
+            } label: {
+                let estFavori = favoris.contains(where: { $0.city == ville.city })
+                Image(systemName: estFavori ? "star.fill" : "star")
+                    .foregroundStyle(estFavori ? .yellow : .gray)
+                    .font(.title3)
+            }
             
 			//Divider() a 90% de la largeur de l'ecran
 			GeometryReader{ proxy in
@@ -344,7 +334,7 @@ struct RechauffementVille: View {
 					.padding(.top, 15)
 				}
 
-				Text("Sélectionné: \(ville.name)")
+				Text("Sélectionné: \(ville.city)")
 					.font(.footnote)
 					.foregroundStyle(.secondary)
 			}
@@ -363,7 +353,7 @@ struct RechauffementVille: View {
 						defer { isLoading = false }
 						do {
 							ville = newVille
-							searchText = newVille.name
+							searchText = newVille.city
 							(temp, dif) = try await nasa.getRechauffementVille(ville: ville)
 							MajCamera()
 						} catch {
@@ -399,7 +389,7 @@ struct RechauffementVille: View {
 				}
 				.frame(height: 1)
 				
-				Text("A \(ville.name), il y a une différence de \(dif.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2))))° depuis 1981")
+				Text("A \(ville.city), il y a une différence de \(dif.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2))))° depuis 1981")
 					.multilineTextAlignment(.center)
 					.lineLimit(nil)
 					.fixedSize(horizontal: false, vertical: true)
@@ -536,8 +526,8 @@ struct RechauffementVille: View {
 				mapView
 					.clipShape(RoundedRectangle(cornerRadius: 12))
 				
-				Text("Sélectionné : \(selectedVille.name)")
-					.font(.headline)				
+				Text("Sélectionné : \(selectedVille.city)")
+					.font(.headline)
 
 				HStack(spacing: 12) {
 					Button("Annuler", role: .cancel) {
@@ -560,7 +550,7 @@ struct RechauffementVille: View {
 			MapReader{ proxy in
 				Map(position: $cameraPosition){
 					UserAnnotation()
-					Marker(selectedVille.name, coordinate: coordinate(of: selectedVille))
+					Marker(selectedVille.city, coordinate: coordinate(of: selectedVille))
 						.tint(.red)
 				}
 				.onMapCameraChange{ context in
@@ -713,7 +703,7 @@ struct RechauffementVille: View {
         do {
             if let nouvelleVille = try await nominatim.getVilleParCoordonnees(lat: lat, lon: lon) {
                 ville = nouvelleVille
-                searchText = nouvelleVille.name
+                searchText = nouvelleVille.city
                 (temp, dif) = try await nasa.getRechauffementVille(ville: ville)
             }
         } catch {

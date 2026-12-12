@@ -25,7 +25,6 @@ class NominatimService {
             throw URLError(.badServerResponse)
         }
         let result = try JSONDecoder().decode(Ville.self, from: data)
-        print(url)
         return result
     }
 }

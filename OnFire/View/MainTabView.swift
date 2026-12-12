@@ -23,31 +23,44 @@ enum AppTab: String, CaseIterable, Hashable{
 }
 
 
-struct MainTabView: View{
+struct MainTabView: View {
     @State private var selectedTab: AppTab = .home
+    @State private var showMenu = false
+    @State private var selectedVille = Ville(lat: "47.902964", lon: "1.909251", city: "Orléans")
 
-	var body: some View{
-		VStack(spacing: 0){
-			
-			ZStack{
-				
-				RechauffementVille().tabPage(selectedTab == .home)
-				
-				ProductionEnergie().tabPage(selectedTab == .production)
-				
-				RendementToitSolaire().tabPage(selectedTab == .rendement)
-				
-				FeuxForet().tabPage(selectedTab == .feux)
-				
-			}
-			.frame(maxWidth: .infinity, maxHeight: .infinity)
-            .clipped() 
-			
-			NavBar(selectedTab: $selectedTab)
-		}
-        
+    var body: some View {
+        ZStack {
+            VStack(spacing: 0) {
+                HStack {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.25)) {
+                            showMenu.toggle()
+                        }
+                    } label: {
+                        Image(systemName: "line.3.horizontal")
+                            .font(.title2)
+                            .bold()
+                            .padding(.horizontal)
+                            .padding(.top, 8)
+                    }
+                    Spacer()
+                }
+                
+                ZStack {
+                    RechauffementVille(ville: selectedVille).id(selectedVille.city).tabPage(selectedTab == .home)
+                    ProductionEnergie().tabPage(selectedTab == .production)
+                    RendementToitSolaire().tabPage(selectedTab == .rendement)
+                    FeuxForet(ville: selectedVille).id(selectedVille.city).tabPage(selectedTab == .feux)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+                
+                NavBar(selectedTab: $selectedTab)
+            }
+            // Menu Hamburger avec les favories
+            SideMenuView(isShowing: $showMenu, selectedVille: $selectedVille)
+        }
     }
-		
 }
 
 

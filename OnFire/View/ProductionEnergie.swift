@@ -1,12 +1,13 @@
 import SwiftUI
-
-struct ProductionEnergie: View {
-    @State private var animationAmount = 1.0import SwiftUI
 import MapKit
 import CoreLocation
 import Combine
 import Charts
 
+struct ProductionEnergie: View {
+    @State private var animationAmount = 1.0
+    
+    
 //pour choisir entre les m2 ou kWc
 enum InstallType: String, CaseIterable, Identifiable{
 	
