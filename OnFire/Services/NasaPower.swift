@@ -1,9 +1,7 @@
 import SwiftUI
-
 import Foundation
 
-
-class NasaService {
+class NasaService{
     private var nominatime = NominatimService()
     
     func getRechauffementVille(ville: Ville) async throws -> (donnees: [(key: String, value: Double)], difference: Double) {
@@ -26,39 +24,56 @@ class NasaService {
         return (donneesTriees,dif)
     }
     
-    func getEnsoleillement(ville: Ville,surfacePanneaux: Double, rendement: Double, facteurPerformance: Double, date_debut: String, date_fin: String) async throws -> (total: Double, mensuel: [String: Double]) {
-        
-        let url = URL(string: "https://power.larc.nasa.gov/api/temporal/daily/point?latitude=\(ville.lat)&longitude=\(ville.lon)&start=\(date_debut)&end=\(date_fin)&parameters=ALLSKY_SFC_SW_DWN&community=RE&format=JSON")!
-        
-        let (data, response) = try await URLSession.shared.data(from: url)
+	enum Installation{
+		case surface(m2: Double, rendement: Double)   // ex: 3.0 m², 0.20
+		case puissanceCrete(kWc: Double)              // ex: 3.0 kWc
+	}
 
-        guard let http = response as? HTTPURLResponse,
-              (200..<300).contains(http.statusCode) else {
-            throw URLError(.badServerResponse)
-        }
-        
-        let result =  try JSONDecoder().decode(Ensoleillement.self, from: data)
-        
-        guard let jours = result.properties.parameter["ALLSKY_SFC_SW_DWN"] else {
-                throw URLError(.cannotParseResponse)
-            }
-            
-        var mensuel: [String: Double] = [:]
-        var totalAnnuel: Double = 0.0
-        
-        for (date, valeur) in jours {
-            guard valeur >= 0 else { continue }
-            
-            let startIndex = date.index(date.startIndex, offsetBy: 4)
-            let endIndex = date.index(startIndex, offsetBy: 2)
-            let mois = String(date[startIndex..<endIndex])
-            
-            let productionJour = valeur * surfacePanneaux * rendement * facteurPerformance
-            
-            mensuel[mois, default: 0.0] += productionJour
-            totalAnnuel += productionJour
-        }
-        
-        return (totalAnnuel, mensuel)
-    }
+	func getEnsoleillement(ville: Ville,
+						   installation: Installation,
+						   facteurPerformance: Double = 0.75) async throws
+						   -> (total: Double, mensuel: [String: Double]) {
+
+		var components = URLComponents(string: "https://power.larc.nasa.gov/api/temporal/climatology/point")!
+		components.queryItems = [
+			URLQueryItem(name: "parameters", value: "ALLSKY_SFC_SW_DWN"),
+			URLQueryItem(name: "community", value: "RE"),
+			URLQueryItem(name: "longitude", value: ville.lon),
+			URLQueryItem(name: "latitude", value: ville.lat),
+			URLQueryItem(name: "format", value: "JSON")
+		]
+		guard let url = components.url else { throw URLError(.badURL) }
+
+		let (data, response) = try await URLSession.shared.data(from: url)
+		guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+			throw URLError(.badServerResponse)
+		}
+
+		let result = try JSONDecoder().decode(Ensoleillement.self, from: data)
+		guard let moyennes = result.properties.parameter["ALLSKY_SFC_SW_DWN"] else {
+			throw URLError(.cannotParseResponse)
+		}
+
+		// kWh/m²/day (moy) -> kWh par m² de surface de captage
+		let facteurInstallation: Double
+		switch installation{
+			case .surface(let m2, let rendement): facteurInstallation = m2 * rendement
+			case .puissanceCrete(let kWc):        facteurInstallation = kWc   // 1 kW/m² at STC
+		}
+
+		let mois = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"]
+		let jours = [31,28,31,30,31,30,31,31,30,31,30,31]
+
+		var mensuel: [String: Double] = [:]
+		var total = 0.0
+
+		for (i, nom) in mois.enumerated() {
+			guard let h = moyennes[nom], h >= 0 else { continue }   // -999 = missing
+			let kWh = h * Double(jours[i]) * facteurInstallation * facteurPerformance
+			mensuel[String(format: "%02d", i + 1)] = kWh
+			total += kWh
+		}
+		return (total, mensuel)
+	}	
+	
 }
