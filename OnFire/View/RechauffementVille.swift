@@ -211,59 +211,15 @@ struct FullScreenGraph: View{
 
 // Page principale
 struct RechauffementVille: View {
+    @State private var viewModel: RechauffementViewModel
     
     // Variable pour les favories
     @Environment(\.modelContext) private var context
     @Query private var favoris: [VilleFavorite]
     
-    private let nasafirm : NasaFirmService = NasaFirmService()
-    
-    //valeur par def si la loc echoue
-    private let lon_def: Double = 1.909251
-    private let lat_def: Double = 47.902964
-    
-    //var indisp pour la page
-    @State private var select: Visuel = .map
-    @State private var isLoading = false
-    
-    //struct et var pour affichage et recherche
-    @State private var ville: Ville
-    @State private var searchText: String = ""
-    private let nasa = NasaService()
-    private let nominatim = NominatimService()
-    @State private var dif: Double = 0.0
-    
-    //var pour la localisation et map
-    @StateObject private var locationManager = Location()
-    @State private var cameraPosition: MapCameraPosition
-    @State private var currentCamera: MapCamera?
-    
-    //var pour le graphique 
-    @State private var progress = 0.0
-    @State private var temp: [(key: String, value: Double)]? = nil
-    
-	//var pour les sheet
-	@State private var showKeyboardSheet = false
-	@State private var showMapSheet = false
-	
-	//var pour le resultat sous forme de map
-	@State private var selectedYear = 1981
-	
-	
-    // Initialisation corrigée (toutes les propriétés sont initialisées avant d'utiliser des méthodes)
     init(ville: Ville = Ville(lat: "47.902964", lon: "1.909251", city: "Orléans")) {
-        _ville = State(initialValue: ville)
-        _searchText = State(initialValue: ville.city)
-        _cameraPosition = State(initialValue: .region(
-            MKCoordinateRegion(
-                center: CLLocationCoordinate2D(
-                    latitude: Double(ville.lat) ?? 47.902964,
-                    longitude: Double(ville.lon) ?? 1.909251
-                ),
-                span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
-            )
-        ))
-    }
+            _viewModel = State(initialValue: RechauffementViewModel(ville: ville))
+        }
 
     var body: some View{
         VStack{
@@ -278,10 +234,10 @@ struct RechauffementVille: View {
 				.frame(maxWidth: .infinity)
             
             Button {
-                    let nouveauFavori = VilleFavorite(city: ville.city, lat: ville.lat, lon: ville.lon)
+                let nouveauFavori = VilleFavorite(city: viewModel.ville.city, lat: viewModel.ville.lat, lon: viewModel.ville.lon)
                     context.insert(nouveauFavori) // Ajoute aux favoris
             } label: {
-                let estFavori = favoris.contains(where: { $0.city == ville.city })
+                let estFavori = favoris.contains(where: { $0.city == viewModel.ville.city })
                 Image(systemName: estFavori ? "star.fill" : "star")
                     .foregroundStyle(estFavori ? .yellow : .gray)
                     .font(.title3)
@@ -303,7 +259,7 @@ struct RechauffementVille: View {
 				}content:{
 					HStack(spacing: 12){
 						Button{
-							showKeyboardSheet = true
+                            viewModel.showKeyboardSheet = true
 						}label:{
 							Label("Clavier", systemImage: "keyboard")
 								.accessibilityLabel(Text("Clavier"))
@@ -312,7 +268,7 @@ struct RechauffementVille: View {
 						.buttonStyle(.borderedProminent)
 
 						Button{
-							showMapSheet = true
+                            viewModel.showMapSheet = true
 						}label:{
 							Label("Carte", systemImage: "map")
 								.accessibilityLabel(Text("Carte"))
@@ -321,7 +277,7 @@ struct RechauffementVille: View {
 						.buttonStyle(.bordered)
 						
 						Button{
-							rechercherLoc()
+                            viewModel.rechercherLoc()
 						}label:{
 							Image(systemName: "magnifyingglass")
 								.font(.system(size: 16, weight: .medium))
@@ -334,28 +290,28 @@ struct RechauffementVille: View {
 					.padding(.top, 15)
 				}
 
-				Text("Sélectionné: \(ville.city)")
+                Text("Sélectionné: \(viewModel.ville.city)")
 					.font(.footnote)
 					.foregroundStyle(.secondary)
 			}
 			.padding()
 			//sheet 1: celle pour le clavier
-			.sheet(isPresented: $showKeyboardSheet){
+            .sheet(isPresented: $viewModel.showKeyboardSheet){
 				LocKeyboardSheet{ textEmpl in
-					searchText = textEmpl
+                    viewModel.searchText = textEmpl
 				}
 			}
 			//sheet 2: celle pour la map
-			.sheet(isPresented: $showMapSheet){
-				LocMapSheet(ville: ville, userLocation: locationManager.userLocation) { newVille in
+            .sheet(isPresented: $viewModel.showMapSheet){
+                LocMapSheet(ville: viewModel.ville, userLocation: viewModel.locationManager.userLocation) { newVille in
 					Task{
-						isLoading = true
-						defer { isLoading = false }
+                        viewModel.isLoading = true
+                        defer { viewModel.isLoading = false }
 						do {
-							ville = newVille
-							searchText = newVille.city
-							(temp, dif) = try await nasa.getRechauffementVille(ville: ville)
-							MajCamera()
+                            viewModel.ville = newVille
+                            viewModel.searchText = newVille.city
+                            (viewModel.temp, viewModel.dif) = try await NasaService().getRechauffementVille(ville: viewModel.ville)
+                            viewModel.majCamera()
 						} catch {
 							print("Erreur sheet carte : \(error)")
 						}
@@ -369,7 +325,7 @@ struct RechauffementVille: View {
 			}content:{
 				
 				//choix mode affichage resultat
-				Picker("Niveau", selection: $select){
+                Picker("Niveau", selection: $viewModel.select){
 					ForEach(Visuel.allCases){ visuel in
 						Image(systemName: visuel.icone)
 							.accessibilityLabel(Text(visuel.rawValue))
@@ -389,17 +345,17 @@ struct RechauffementVille: View {
 				}
 				.frame(height: 1)
 				
-				Text("A \(ville.city), il y a une différence de \(dif.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2))))° depuis 1981")
+                Text("A \(viewModel.ville.city), il y a une différence de \(viewModel.dif.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2))))° depuis 1981")
 					.multilineTextAlignment(.center)
 					.lineLimit(nil)
 					.fixedSize(horizontal: false, vertical: true)
 					.frame(maxWidth: .infinity)
 								
 				//affichage carte/graphique
-				if select == .map{
+                if viewModel.select == .map{
 
 					GeometryReader { proxy in
-						Picker("SelectionAnneeCarte", selection: $selectedYear) {
+                        Picker("SelectionAnneeCarte", selection: $viewModel.selectedYear) {
 							ForEach(1981...2025, id: \.self) { year in
 								Text("Année \(year.formatted(.number.grouping(.never)))")
 									.tag(year)
@@ -417,7 +373,7 @@ struct RechauffementVille: View {
 					
 				}else{
 
-					GraphView(temp: temp)
+                    GraphView(temp: viewModel.temp)
 
 				}
 				
@@ -427,7 +383,7 @@ struct RechauffementVille: View {
 			Spacer()
         }
         .overlay{
-            if isLoading{
+            if viewModel.isLoading{
                 Color.black.opacity(0.3)
                     .ignoresSafeArea()
                 ProgressView("Chargement...")
@@ -437,7 +393,7 @@ struct RechauffementVille: View {
             }
         }
         .task(){
-            await ChargerVille()
+            await viewModel.chargerVille()
         }
     }
     
@@ -684,62 +640,7 @@ struct RechauffementVille: View {
 			}
 		}		
 	}
-	
-	//================================================================================================
-	
-    private func ChargerVille() async {
-        isLoading = true
-        defer { isLoading = false }
-        do {
-            (temp, dif) = try await nasa.getRechauffementVille(ville: ville)
-        } catch {
-            print("Erreur chargement initial NASA : \(error)")
-        }
-    }
-    
-    private func ChargerVilleCoordonnees(lat: Double, lon: Double) async {
-        isLoading = true
-        defer { isLoading = false }
-        do {
-            if let nouvelleVille = try await nominatim.getVilleParCoordonnees(lat: lat, lon: lon) {
-                ville = nouvelleVille
-                searchText = nouvelleVille.city
-                (temp, dif) = try await nasa.getRechauffementVille(ville: ville)
-            }
-        } catch {
-            print("Erreur chargement coordonnées : \(error)")
-        }
-    }
-    
-    private func rechercherLoc(){
-        Task{
-            isLoading = true
-            defer{ isLoading = false }
-            do{
-                if let resultatVille = try await nominatim.getVille(ville: searchText) {
-                    ville = resultatVille
-                    (temp, dif) = try await nasa.getRechauffementVille(ville: ville)
-                    try? await Task.sleep(for: .milliseconds(750))
-                    guard !Task.isCancelled else { return }
-                    MajCamera()
-                }
-            }catch{
-                print("Error : \(error)")
-            }
-        }
-    }
-    
-    private func MajCamera() {
-        cameraPosition = .region(
-            MKCoordinateRegion(
-                center: CLLocationCoordinate2D(
-                    latitude: Double(ville.lat) ?? lat_def,
-                    longitude: Double(ville.lon) ?? lon_def
-                ),
-                span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
-            )
-        )
-    }
+
 }
 
 
