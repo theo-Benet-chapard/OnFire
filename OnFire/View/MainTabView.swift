@@ -1,4 +1,5 @@
 import SwiftUI
+
 enum AppTab: String, CaseIterable, Hashable{
 	case home, production, rendement, feux
 	
@@ -21,28 +22,43 @@ enum AppTab: String, CaseIterable, Hashable{
 	}	
 }
 
-struct MainTabView: View {
+
+struct MainTabView: View{
     @State private var selectedTab: AppTab = .home
 
-    var body: some View {
-        TabView(selection: $selectedTab) {
-            Tab("", systemImage: "thermometer.variable.badge.clock", value: .home) {
-                RechauffementVille()
-            }
-			Tab("", systemImage: "sun.haze.fill", value: .production) {
-                ProductionEnergie()
-            }
-			Tab("", systemImage: "chart.line.uptrend.xyaxis", value: .rendement) {
-                RendementToitSolaire()
-            }
-			Tab("", systemImage: "flame.fill", value: .feux) {
-                FeuxForet()
-            }
-        }
-		.toolbarVisibility(.hidden, for: .tabBar)
-		.safeAreaInset(edge: .bottom){
+	var body: some View{
+		VStack(spacing: 0){
+			
+			ZStack{
+				
+				RechauffementVille().tabPage(selectedTab == .home)
+				
+				ProductionEnergie().tabPage(selectedTab == .production)
+				
+				RendementToitSolaire().tabPage(selectedTab == .rendement)
+				
+				FeuxForet().tabPage(selectedTab == .feux)
+				
+			}
+			.frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped() 
+			
 			NavBar(selectedTab: $selectedTab)
 		}
+        
+    }
+		
+}
+
+
+extension View {
+    /// Keeps the page alive (state, map position, loaded data) but only shows it when selected.
+    func tabPage(_ isVisible: Bool) -> some View {
+        self
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .opacity(isVisible ? 1 : 0)
+            .allowsHitTesting(isVisible)
+            .accessibilityHidden(!isVisible)
     }
 }
 
@@ -80,6 +96,6 @@ struct NavBar: View{
 		.padding(.top, 8)
 		.padding(.bottom, -6)
 		.padding(.horizontal)
-		.background(.bar)
+		.background(.bar, ignoresSafeAreaEdges: .bottom)
 	}	
 }
