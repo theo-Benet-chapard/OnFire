@@ -1,6 +1,5 @@
 import SwiftUI
 
-
 //============================================ FIELDSETS ============================================
 //pour faire des fieldsets et legend comme en HTML
 
@@ -80,17 +79,23 @@ struct HtmlFieldset<Legend: View, Content: View>: View {
     @ViewBuilder let legend: () -> Legend
     @ViewBuilder let content: () -> Content
 
+	//var spacing: CGFloat = 8
+    var horizontalPadding: CGFloat = 12
+    var verticalPadding: CGFloat = 6
+    var topContentGap: CGFloat = 4
+
     @State private var legendSize: CGSize = .zero
-    private let legendLeadingOffset: CGFloat = 15
-    private let legendSpacing: CGFloat = 6
+    private let legendLeadingOffset: CGFloat = 14
+    private let legendSpacing: CGFloat = 5
 
     var body: some View {
         let topInset = max(legendSize.height / 2, 6)
 
         VStack(alignment: .leading, spacing: 0) {
             content()
-                .padding(.top, topInset + 8)
-                .padding([.horizontal, .bottom], 14)
+                .padding(.top, topInset + topContentGap)
+                .padding(.horizontal, horizontalPadding)
+                .padding(.bottom, verticalPadding)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .topLeading) {
