@@ -67,13 +67,13 @@ final class FeuxForetViewModel {
                 let strDebut = formatter.string(from: form.dateDebut)
                 let strFin = formatter.string(from: form.dateFin)
                 
-                if let resultatVille = try await nominatim.getVille(ville: form.villeName) {
+                /*if let resultatVille = try await nominatim.getVille(ville: form.villeName) {
                     ville = resultatVille
                     feux = try await nasaFirm.getFeux(ville: ville, debut: strDebut, Fin: strFin)
                     try? await Task.sleep(for: .milliseconds(750))
                     guard !Task.isCancelled else { return }
                     majCamera()
-                }
+                }*/
             } catch {
                 print("Error : \(error)")
             }

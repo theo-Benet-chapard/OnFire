@@ -426,9 +426,12 @@ struct RechauffementVille: View {
 					}
 					.buttonStyle(.bordered)
 
-					Button("Valider", action: validate)
+					/*Button("Valider", action: validate)
 						.buttonStyle(.borderedProminent)
-						.disabled(!canValidate)
+						.disabled(!canValidate)*/
+                    Button("Valider",action:validate)
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!canValidate)
 				}
 			}
 			.padding()

@@ -52,12 +52,12 @@ final class RendementToitSolaireViewModel {
             isLoading = true
             defer { isLoading = false }
             do {
-                if var resultat = try await nominatim.getVille(ville: query) {
-                    if resultat.city.isEmpty { resultat.city = query }
-                    ville = resultat
-                    searchText = resultat.city
-                    majCamera()
-                }
+                //if var resultat = try await nominatim.getVille(ville: query) {
+                    //if resultat.city.isEmpty { resultat.city = query }
+                    //ville = resultat
+                    //searchText = resultat.city
+                    //majCamera()
+                //}
             } catch {
                 print("Error : \(error)")
             }

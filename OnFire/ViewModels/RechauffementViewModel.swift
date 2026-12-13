@@ -68,13 +68,13 @@ final class RechauffementViewModel {
             isLoading = true
             defer { isLoading = false }
             do {
-                if let resultatVille = try await nominatim.getVille(ville: searchText) {
+                /*if let resultatVille = try await nominatim.getVille(ville: searchText) {
                     ville = resultatVille
                     (temp, dif) = try await nasa.getRechauffementVille(ville: ville)
                     try? await Task.sleep(for: .milliseconds(750))
                     guard !Task.isCancelled else { return }
                     majCamera()
-                }
+                }*/
             } catch {
                 print("Error : \(error)")
             }

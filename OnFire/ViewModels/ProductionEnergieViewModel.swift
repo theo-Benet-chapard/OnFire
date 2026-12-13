@@ -91,12 +91,12 @@ final class ProductionEnergieViewModel {
             isLoading = true
             defer{ isLoading = false }
             do{
-                if var resultat = try await nominatim.getVille(ville: query){
+                /*if var resultat = try await nominatim.getVille(ville: query){
                     if resultat.city.isEmpty { resultat.city = query }
                     ville = resultat
                     searchText = resultat.city
                     MajCamera()
-                }
+                }*/
             } catch {
                 print("Error : \(error)")
             }
