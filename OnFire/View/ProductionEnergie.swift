@@ -3,6 +3,7 @@ import MapKit
 import CoreLocation
 import Combine
 import Charts
+import SwiftData
 
 //============================================ GRAPHIQUE ============================================
 //affichage du graphique des resultats
@@ -133,14 +134,18 @@ struct FullScreenChart<Content: View>: View {
 struct ProductionEnergie: View {
     @State private var viewModel: ProductionEnergieViewModel
     
+	// Variable pour les favoris
+    @Environment(\.modelContext) private var context
+    @Query private var favoris: [VilleFavorite]
+	
     // Initialisation corrigée (toutes les propriétés sont initialisées avant d'utiliser des méthodes)
-    init(ville: Ville = Ville(lat: "47.902964", lon: "1.909251", city: "Orléans")) {
-        _viewModel = State(initialValue: ProductionEnergieViewModel(ville: ville))
+    init(ville: Ville = Ville(lat: "47.902964", lon: "1.909251", city: "Orléans"), storeD: LienEnergie) {
+        _viewModel = State(initialValue: ProductionEnergieViewModel(ville: ville, stored: storeD))
     }
     
     var body: some View {
         
-        ScrollView {
+        ScrollView{
             
             VStack(spacing: 8) {
                 
@@ -217,20 +222,36 @@ struct ProductionEnergie: View {
                         
                     }
                     
-                    Text("Sélectionné: \(viewModel.ville.city)")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(nil)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, -10)
-                        
-                    
+					
+					HStack{
+
+						Button{
+							let nouveauFavori = VilleFavorite(city: viewModel.ville.city, lat: viewModel.ville.lat, lon: viewModel.ville.lon)
+								context.insert(nouveauFavori) // Ajoute aux favoris
+						}label:{
+							let estFavori = favoris.contains(where: { $0.city == viewModel.ville.city })
+							Image(systemName: estFavori ? "star.fill" : "star")
+								.accessibilityLabel(Text("Étoile"))
+								.foregroundStyle(estFavori ? .yellow : .gray)
+								.font(.title3)
+						}							
+						
+						Text("Sélectionné: \(viewModel.ville.city)")
+							.font(.footnote)
+							.foregroundStyle(.secondary)				
+					}
+					.multilineTextAlignment(.center)
+					.lineLimit(nil)
+					.fixedSize(horizontal: false, vertical: true)
+					.frame(maxWidth: .infinity)
+					.padding(.top, -10)
+					
+					
                     Text("Saisissez la taille de votre installation:")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                        
+                    
+					
                     TextField("Vos \(viewModel.selectedInstallType == .metre ? "m²" : "kWc")", text: $viewModel.tailleInputInstallation)
                         .textFieldStyle(.roundedBorder)
                         .keyboardType(.decimalPad)
@@ -241,11 +262,11 @@ struct ProductionEnergie: View {
                         }
                         .padding(.top, -10)
                             
-                    Button {
+                    Button{
                                 
                         viewModel.calculerRendement()
                         
-                    } label: {
+                    }label:{
                         
                         Text("Calculer")
                             .frame(maxWidth: .infinity)

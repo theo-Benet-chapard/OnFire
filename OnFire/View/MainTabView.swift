@@ -28,6 +28,9 @@ struct MainTabView: View {
     @State private var showMenu = false
     @State private var selectedVille = Ville(lat: "47.902964", lon: "1.909251", city: "Orléans")
 
+	@State private var store = LienEnergie()
+
+
     var body: some View {
         ZStack {
             VStack(spacing: 0) {
@@ -48,8 +51,8 @@ struct MainTabView: View {
                 
                 ZStack {
                     RechauffementVille(ville: selectedVille).id(selectedVille.city).tabPage(selectedTab == .home)
-                    ProductionEnergie().tabPage(selectedTab == .production)
-                    RendementToitSolaire().tabPage(selectedTab == .rendement)
+                    ProductionEnergie(storeD: store).tabPage(selectedTab == .production)
+                    RendementToitSolaire(storeD: store).tabPage(selectedTab == .rendement)
                     FeuxForet(ville: selectedVille).id(selectedVille.city).tabPage(selectedTab == .feux)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

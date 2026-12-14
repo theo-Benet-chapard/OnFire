@@ -210,134 +210,33 @@ struct FullScreenGraph: View{
 //===================================================================================================
 
 // Page principale
-struct RechauffementVille: View {
+struct RechauffementVille: View{
     @State private var viewModel: RechauffementViewModel
     
-    // Variable pour les favories
+    // Variable pour les favoris
     @Environment(\.modelContext) private var context
     @Query private var favoris: [VilleFavorite]
     
     init(ville: Ville = Ville(lat: "47.902964", lon: "1.909251", city: "Orléans")) {
-            _viewModel = State(initialValue: RechauffementViewModel(ville: ville))
-        }
+		_viewModel = State(initialValue: RechauffementViewModel(ville: ville))
+	}
 
     var body: some View{
-        VStack{
-	
-			//titre de la fonctionnalite
-            Text("De combien votre ville s'est-elle réchauffée ?")
-                .font(.title)
-                .bold()
-                .multilineTextAlignment(.center)
-				.lineLimit(nil)
-				.fixedSize(horizontal: false, vertical: true)
-				.frame(maxWidth: .infinity)
-            
-            Button {
-                let nouveauFavori = VilleFavorite(city: viewModel.ville.city, lat: viewModel.ville.lat, lon: viewModel.ville.lon)
-                    context.insert(nouveauFavori) // Ajoute aux favoris
-            } label: {
-                let estFavori = favoris.contains(where: { $0.city == viewModel.ville.city })
-                Image(systemName: estFavori ? "star.fill" : "star")
-                    .foregroundStyle(estFavori ? .yellow : .gray)
-                    .font(.title3)
-            }
-            
-			//Divider() a 90% de la largeur de l'ecran
-			GeometryReader{ proxy in
-				Divider()
-					.frame(width: proxy.size.width * 0.90)
+		
+		ScrollView{
+		
+			VStack{
+		
+				//titre de la fonctionnalite
+				Text("De combien votre ville s'est-elle réchauffée ?")
+					.font(.title)
+					.bold()
+					.multilineTextAlignment(.center)
+					.lineLimit(nil)
+					.fixedSize(horizontal: false, vertical: true)
 					.frame(maxWidth: .infinity)
-			}
-			.frame(height: 1)
-			
-            //Fieldset "Emplacement"
-			//user clique sur 1 des 2 boutons pour la localisation
-			VStack(spacing: 16){
-				HtmlFieldset{
-					Text("Emplacement")
-				}content:{
-					HStack(spacing: 12){
-						Button{
-                            viewModel.showKeyboardSheet = true
-						}label:{
-							Label("Clavier", systemImage: "keyboard")
-								.accessibilityLabel(Text("Clavier"))
-								.frame(maxWidth: .infinity)
-						}
-						.buttonStyle(.borderedProminent)
-
-						Button{
-                            viewModel.showMapSheet = true
-						}label:{
-							Label("Carte", systemImage: "map")
-								.accessibilityLabel(Text("Carte"))
-								.frame(maxWidth: .infinity)
-						}
-						.buttonStyle(.bordered)
-						
-						Button{
-                            viewModel.rechercherLoc()
-						}label:{
-							Image(systemName: "magnifyingglass")
-								.font(.system(size: 16, weight: .medium))
-								.frame(width: 35, height: 35)
-								.background(.thickMaterial, in: RoundedRectangle(cornerRadius: 75))
-								.shadow(color: .black.opacity(0.15), radius: 2, y: 1)
-						}
-					}
-					.padding(.bottom, 5)
-					.padding(.top, 15)
-				}
-
-                Text("Sélectionné: \(viewModel.ville.city)")
-					.font(.footnote)
-					.foregroundStyle(.secondary)
-			}
-			.padding()
-			//sheet 1: celle pour le clavier
-            .sheet(isPresented: $viewModel.showKeyboardSheet){
-				LocKeyboardSheet{ textEmpl in
-                    viewModel.searchText = textEmpl
-				}
-			}
-			//sheet 2: celle pour la map
-            .sheet(isPresented: $viewModel.showMapSheet){
-                LocMapSheet(ville: viewModel.ville, userLocation: viewModel.locationManager.userLocation) { newVille in
-					Task{
-                        viewModel.isLoading = true
-                        defer { viewModel.isLoading = false }
-						do {
-                            viewModel.ville = newVille
-                            viewModel.searchText = newVille.city
-                            (viewModel.temp, viewModel.dif) = try await NasaService().getRechauffementVille(ville: viewModel.ville)
-                            viewModel.majCamera()
-						} catch {
-							print("Erreur sheet carte : \(error)")
-						}
-					}
-				}
-			}
-			
-			//Fieldset "Resultats"
-			HtmlFieldset{
-				Text("Résultats")
-			}content:{
-				
-				//choix mode affichage resultat
-                Picker("Niveau", selection: $viewModel.select){
-					ForEach(Visuel.allCases){ visuel in
-						Image(systemName: visuel.icone)
-							.accessibilityLabel(Text(visuel.rawValue))
-							.font(.system(size: 16, weight: .medium))
-							.tag(visuel)
-					}
-				}
-				.pickerStyle(.segmented)
-				.padding(.horizontal)
-				.padding(.top, 16)
-									
-				//Divider() a 90% de la largeur du conteneur
+								
+				//Divider() a 90% de la largeur de l'ecran
 				GeometryReader{ proxy in
 					Divider()
 						.frame(width: proxy.size.width * 0.90)
@@ -345,43 +244,158 @@ struct RechauffementVille: View {
 				}
 				.frame(height: 1)
 				
-                Text("A \(viewModel.ville.city), il y a une différence de \(viewModel.dif.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2))))° depuis 1981")
-					.multilineTextAlignment(.center)
-					.lineLimit(nil)
-					.fixedSize(horizontal: false, vertical: true)
-					.frame(maxWidth: .infinity)
+				//Fieldset "Emplacement"
+				//user clique sur 1 des 2 boutons pour la localisation
+				VStack(spacing: 16){
+					HtmlFieldset{
+						Text("Emplacement")
+					}content:{
+						HStack(spacing: 12){
+							Button{
 								
-				//affichage carte/graphique
-                if viewModel.select == .map{
+								viewModel.showKeyboardSheet = true
+								
+							}label:{
+								Label("Clavier", systemImage: "keyboard")
+									.accessibilityLabel(Text("Clavier"))
+									.frame(maxWidth: .infinity)
+							}
+							.buttonStyle(.borderedProminent)
 
-					GeometryReader { proxy in
-                        Picker("SelectionAnneeCarte", selection: $viewModel.selectedYear) {
-							ForEach(1981...2025, id: \.self) { year in
-								Text("Année \(year.formatted(.number.grouping(.never)))")
-									.tag(year)
+							Button{
+								
+								viewModel.showMapSheet = true
+								
+							}label:{
+								Label("Carte", systemImage: "map")
+									.accessibilityLabel(Text("Carte"))
+									.frame(maxWidth: .infinity)
+							}
+							.buttonStyle(.bordered)
+							
+							Button{
+								viewModel.rechercherLoc()
+							}label:{
+								Image(systemName: "magnifyingglass")
+									.font(.system(size: 16, weight: .medium))
+									.frame(width: 35, height: 35)
+									.background(.thickMaterial, in: RoundedRectangle(cornerRadius: 75))
+									.shadow(color: .black.opacity(0.15), radius: 2, y: 1)
 							}
 						}
-						.pickerStyle(.menu)
-						.frame(width: proxy.size.width * 0.90)
-						.background(.thickMaterial, in: RoundedRectangle(cornerRadius: 15))
-						.shadow(color: .black.opacity(0.15), radius: 1, y: 0.5)
-						.frame(maxWidth: .infinity, maxHeight: .infinity)
+						.padding(.bottom, 5)
+						.padding(.top, 15)
 					}
-					.frame(height: 44)
-					
-					//voir ce que le prof veut dire par "avec des cartes, une par année, avec plusieurs cartes par ligne selon la taille de l’écran"
-					
-				}else{
 
-                    GraphView(temp: viewModel.temp)
+					HStack{
 
+						Button{
+							let nouveauFavori = VilleFavorite(city: viewModel.ville.city, lat: viewModel.ville.lat, lon: viewModel.ville.lon)
+								context.insert(nouveauFavori) // Ajoute aux favoris
+						}label:{
+							let estFavori = favoris.contains(where: { $0.city == viewModel.ville.city })
+							Image(systemName: estFavori ? "star.fill" : "star")
+								.accessibilityLabel(Text("Étoile"))
+								.foregroundStyle(estFavori ? .yellow : .gray)
+								.font(.title3)
+						}							
+						
+						Text("Sélectionné: \(viewModel.ville.city)")
+							.font(.footnote)
+							.foregroundStyle(.secondary)				
+					}
+				}
+				.padding()
+				//sheet 1: celle pour le clavier
+				.sheet(isPresented: $viewModel.showKeyboardSheet){
+					LocKeyboardSheet{ textEmpl in
+						viewModel.searchText = textEmpl
+					}
+				}
+				//sheet 2: celle pour la map
+				.sheet(isPresented: $viewModel.showMapSheet){
+					LocMapSheet(ville: viewModel.ville, userLocation: viewModel.locationManager.userLocation) { newVille in
+						Task{
+							viewModel.isLoading = true
+							defer { viewModel.isLoading = false }
+							do {
+								viewModel.ville = newVille
+								viewModel.searchText = newVille.city
+								(viewModel.temp, viewModel.dif) = try await NasaService().getRechauffementVille(ville: viewModel.ville)
+								viewModel.majCamera()
+							} catch {
+								print("Erreur sheet carte : \(error)")
+							}
+						}
+					}
 				}
 				
-			}
-			.padding()
+				//Fieldset "Resultats"
+				HtmlFieldset{
+					Text("Résultats")
+				}content:{
+					
+					//choix mode affichage resultat
+					Picker("Niveau", selection: $viewModel.select){
+						ForEach(Visuel.allCases){ visuel in
+							Image(systemName: visuel.icone)
+								.accessibilityLabel(Text(visuel.rawValue))
+								.font(.system(size: 16, weight: .medium))
+								.tag(visuel)
+						}
+					}
+					.pickerStyle(.segmented)
+					.padding(.horizontal)
+					.padding(.top, 16)
+										
+					//Divider() a 90% de la largeur du conteneur
+					GeometryReader{ proxy in
+						Divider()
+							.frame(width: proxy.size.width * 0.90)
+							.frame(maxWidth: .infinity)
+					}
+					.frame(height: 1)
+					
+					Text("A \(viewModel.ville.city), il y a une différence de \(viewModel.dif.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2))))° depuis 1981")
+						.multilineTextAlignment(.center)
+						.lineLimit(nil)
+						.fixedSize(horizontal: false, vertical: true)
+						.frame(maxWidth: .infinity)
+									
+					//affichage carte/graphique
+					if viewModel.select == .map{
 
-			Spacer()
-        }
+						GeometryReader { proxy in
+							Picker("SelectionAnneeCarte", selection: $viewModel.selectedYear) {
+								ForEach(1981...2025, id: \.self) { year in
+									Text("Année \(year.formatted(.number.grouping(.never)))")
+										.tag(year)
+								}
+							}
+							.pickerStyle(.menu)
+							.frame(width: proxy.size.width * 0.90)
+							.background(.thickMaterial, in: RoundedRectangle(cornerRadius: 15))
+							.shadow(color: .black.opacity(0.15), radius: 1, y: 0.5)
+							.frame(maxWidth: .infinity, maxHeight: .infinity)
+						}
+						.frame(height: 44)
+						
+						//voir ce que le prof veut dire par "avec des cartes, une par année, avec plusieurs cartes par ligne selon la taille de l’écran"
+						
+					}else{
+
+						GraphView(temp: viewModel.temp)
+
+					}
+					
+				}
+				.padding()
+
+				Spacer()
+			}
+			.frame(maxWidth: .infinity)
+		}
+		.scrollBounceBehavior(.basedOnSize)
         .overlay{
             if viewModel.isLoading{
                 Color.black.opacity(0.3)
@@ -426,19 +440,16 @@ struct RechauffementVille: View {
 					}
 					.buttonStyle(.bordered)
 
-					/*Button("Valider", action: validate)
+					Button("Valider", action: validate)
 						.buttonStyle(.borderedProminent)
-						.disabled(!canValidate)*/
-                    Button("Valider",action:validate)
-                        .buttonStyle(.borderedProminent)
-                        .disabled(!canValidate)
+						.disabled(!canValidate)
 				}
 			}
 			.padding()
 			.presentationDetents([.height(220)])
 		}
 
-		private func validate() {
+		private func validate(){
 			guard canValidate else { return }
 			onValidate(text)
 			dismiss()
@@ -516,10 +527,13 @@ struct RechauffementVille: View {
 					currentCamera = context.camera
 				}
 				.overlay(alignment: .bottomLeading){
+					
 					VStack(spacing: 0){
 						
-						Button{ 
+						Button{
+							
 							centerOnUser() 
+							
 						}label:{
 							Image(systemName: "person.badge.location")
 								.accessibilityLabel("Personne avec flèche")
@@ -528,9 +542,11 @@ struct RechauffementVille: View {
 						
 						Divider().frame(width: 44)						
 						
-						Button{ 
+						Button{
+							
 							centerOnSelection() 
 						}label:{
+							
 							Image(systemName: "target")
 								.accessibilityLabel("Cible")
 								.frame(width: 44, height: 44)
@@ -540,8 +556,12 @@ struct RechauffementVille: View {
 					.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
 					.shadow(radius: 2)
 					.padding()
+					.padding(.bottom, 10)
+                    .padding(.leading, -5)
+					
 				}
 				.overlay(alignment: .bottomTrailing){
+					
 					VStack(spacing: 0){
 						
 						Button{ zoom(factor: 0.5) } label: {
@@ -563,6 +583,9 @@ struct RechauffementVille: View {
 					.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
 					.shadow(radius: 2)
 					.padding()
+					.padding(.bottom, 10)
+                    .padding(.trailing, -5)
+					
 				}
 				.overlay{
 					if isLoading{
