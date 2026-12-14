@@ -298,22 +298,18 @@ struct RendementToitSolaire: View {
 								Text("* Informations pour de l'autoconsommation AVEC vente du surplus")
 									.font(.footnote)
 									.foregroundStyle(.secondary)
-									//.padding(.top, -15)
 									
 								Text("* Calculs fait sur la base d'une consommation moyenne de 30% d'heures creuse et 70% d'heures pleines")
 									.font(.footnote)
 									.foregroundStyle(.secondary)
-									//.padding(.top, -15)	
 								
 								Text("* Calculs fait pour un prix à l'achat de 0.214€ ( heures pleines ) et 0.159€ ( heures creuses ). Source: data.gouv.fr/datasets")
 									.font(.footnote)
 									.foregroundStyle(.secondary)
-									//.padding(.top, -15)
 								
 								Text("* Plafonnement à 1600 kWh/kWc par an en rachat, soit un plafond de  160 000 Kwh ( 100 Kwc * 1600 kWh ) 'https://dualsun.com/guides/autoconsommation/tarif-rachat-photovoltaique/'")
 									.font(.footnote)
 									.foregroundStyle(.secondary)
-									//.padding(.top, -15)
 									.padding(.bottom, 3)            
 									
 							}

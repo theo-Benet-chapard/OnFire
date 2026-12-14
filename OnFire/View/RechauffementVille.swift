@@ -7,13 +7,13 @@ import SwiftData
 
 // Choisir entre la Map ou le Graphic
 enum Visuel: String, CaseIterable, Identifiable {
-    case map = "carte", chart = "graphique"
+    case card = "calendrier", chart = "graphique"
     
 	var id: Self { self }
 	
 	var icone: String{
 		switch self{
-			case .map: return "map.fill"
+			case .card: return "calendar"
 			case .chart: return "chart.bar.xaxis"
 		}
 	}
@@ -29,7 +29,7 @@ struct TempPoint: Identifiable{
 }
 
 //card affichee sur la page
-struct GraphView: View {
+struct GraphView: View{
     let temp: [(key: String, value: Double)]?
 
 	@State private var showFullScreen = false
@@ -211,14 +211,14 @@ struct FullScreenGraph: View{
 
 // Page principale
 struct RechauffementVille: View{
-    @State private var viewModel: RechauffementViewModel
+    @State private var vm_rechauff: RechauffementViewModel
     
     // Variable pour les favoris
     @Environment(\.modelContext) private var context
     @Query private var favoris: [VilleFavorite]
     
     init(ville: Ville = Ville(lat: "47.902964", lon: "1.909251", city: "Orléans")) {
-		_viewModel = State(initialValue: RechauffementViewModel(ville: ville))
+		_vm_rechauff = State(initialValue: RechauffementViewModel(ville: ville))
 	}
 
     var body: some View{
@@ -247,13 +247,18 @@ struct RechauffementVille: View{
 				//Fieldset "Emplacement"
 				//user clique sur 1 des 2 boutons pour la localisation
 				VStack(spacing: 16){
+					
 					HtmlFieldset{
+						
 						Text("Emplacement")
+							.foregroundStyle(.secondary)
+							
 					}content:{
+						
 						HStack(spacing: 12){
 							Button{
 								
-								viewModel.showKeyboardSheet = true
+								vm_rechauff.showKeyboardSheet = true
 								
 							}label:{
 								Label("Clavier", systemImage: "keyboard")
@@ -264,7 +269,7 @@ struct RechauffementVille: View{
 
 							Button{
 								
-								viewModel.showMapSheet = true
+								vm_rechauff.showMapSheet = true
 								
 							}label:{
 								Label("Carte", systemImage: "map")
@@ -274,7 +279,7 @@ struct RechauffementVille: View{
 							.buttonStyle(.bordered)
 							
 							Button{
-								viewModel.rechercherLoc()
+								vm_rechauff.rechercherLoc()
 							}label:{
 								Image(systemName: "magnifyingglass")
 									.font(.system(size: 16, weight: .medium))
@@ -290,39 +295,39 @@ struct RechauffementVille: View{
 					HStack{
 
 						Button{
-							let nouveauFavori = VilleFavorite(city: viewModel.ville.city, lat: viewModel.ville.lat, lon: viewModel.ville.lon)
+							let nouveauFavori = VilleFavorite(city: vm_rechauff.ville.city, lat: vm_rechauff.ville.lat, lon: vm_rechauff.ville.lon)
 								context.insert(nouveauFavori) // Ajoute aux favoris
 						}label:{
-							let estFavori = favoris.contains(where: { $0.city == viewModel.ville.city })
+							let estFavori = favoris.contains(where: { $0.city == vm_rechauff.ville.city })
 							Image(systemName: estFavori ? "star.fill" : "star")
 								.accessibilityLabel(Text("Étoile"))
 								.foregroundStyle(estFavori ? .yellow : .gray)
 								.font(.title3)
 						}							
 						
-						Text("Sélectionné: \(viewModel.ville.city)")
+						Text("Sélectionné: \(vm_rechauff.ville.city)")
 							.font(.footnote)
 							.foregroundStyle(.secondary)				
 					}
 				}
 				.padding()
 				//sheet 1: celle pour le clavier
-				.sheet(isPresented: $viewModel.showKeyboardSheet){
+				.sheet(isPresented: $vm_rechauff.showKeyboardSheet){
 					LocKeyboardSheet{ textEmpl in
-						viewModel.searchText = textEmpl
+						vm_rechauff.searchText = textEmpl
 					}
 				}
 				//sheet 2: celle pour la map
-				.sheet(isPresented: $viewModel.showMapSheet){
-					LocMapSheet(ville: viewModel.ville, userLocation: viewModel.locationManager.userLocation) { newVille in
+				.sheet(isPresented: $vm_rechauff.showMapSheet){
+					LocMapSheet(ville: vm_rechauff.ville, userLocation: vm_rechauff.locationManager.userLocation) { newVille in
 						Task{
-							viewModel.isLoading = true
-							defer { viewModel.isLoading = false }
+							vm_rechauff.isLoading = true
+							defer { vm_rechauff.isLoading = false }
 							do {
-								viewModel.ville = newVille
-								viewModel.searchText = newVille.city
-								(viewModel.temp, viewModel.dif) = try await NasaService().getRechauffementVille(ville: viewModel.ville)
-								viewModel.majCamera()
+								vm_rechauff.ville = newVille
+								vm_rechauff.searchText = newVille.city
+								(vm_rechauff.temp, vm_rechauff.dif) = try await NasaService().getRechauffementVille(ville: vm_rechauff.ville)
+								vm_rechauff.majCamera()
 							} catch {
 								print("Erreur sheet carte : \(error)")
 							}
@@ -333,10 +338,11 @@ struct RechauffementVille: View{
 				//Fieldset "Resultats"
 				HtmlFieldset{
 					Text("Résultats")
+						.foregroundStyle(.secondary)
 				}content:{
 					
 					//choix mode affichage resultat
-					Picker("Niveau", selection: $viewModel.select){
+					Picker("Niveau", selection: $vm_rechauff.select){
 						ForEach(Visuel.allCases){ visuel in
 							Image(systemName: visuel.icone)
 								.accessibilityLabel(Text(visuel.rawValue))
@@ -355,18 +361,30 @@ struct RechauffementVille: View{
 							.frame(maxWidth: .infinity)
 					}
 					.frame(height: 1)
-					
-					Text("A \(viewModel.ville.city), il y a une différence de \(viewModel.dif.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2))))° depuis 1981")
-						.multilineTextAlignment(.center)
-						.lineLimit(nil)
-						.fixedSize(horizontal: false, vertical: true)
-						.frame(maxWidth: .infinity)
-									
+							
+					if let phrase = vm_rechauff.phraseRechauffement {
+						Text(phrase)
+							.font(.headline)
+							.multilineTextAlignment(.center)
+							.foregroundStyle(.primary)
+							.lineLimit(nil)
+							.fixedSize(horizontal: false, vertical: true)
+							.frame(maxWidth: .infinity)
+					}
+
+					//Divider() a 90% de la largeur du conteneur
+					GeometryReader{ proxy in
+						Divider()
+							.frame(width: proxy.size.width * 0.90)
+							.frame(maxWidth: .infinity)
+					}
+					.frame(height: 1)
+							
 					//affichage carte/graphique
-					if viewModel.select == .map{
+					if vm_rechauff.select == .card{
 
 						GeometryReader { proxy in
-							Picker("SelectionAnneeCarte", selection: $viewModel.selectedYear) {
+							Picker("SelectionAnneeCarte", selection: $vm_rechauff.selectedYear) {
 								ForEach(1981...2025, id: \.self) { year in
 									Text("Année \(year.formatted(.number.grouping(.never)))")
 										.tag(year)
@@ -380,16 +398,65 @@ struct RechauffementVille: View{
 						}
 						.frame(height: 44)
 						
-						//voir ce que le prof veut dire par "avec des cartes, une par année, avec plusieurs cartes par ligne selon la taille de l’écran"
+						VStack(alignment: .center, spacing: 4){	
+							
+							if let annee_selec = vm_rechauff.temp?.first(where: {
+								$0.key.hasPrefix(String(vm_rechauff.selectedYear))
+							}) {
+								Text("Température moyenne en \(String(vm_rechauff.selectedYear)): \(annee_selec.value.formatted(.number.precision(.fractionLength(1)))) °C")
+									.foregroundStyle(.primary)
+									.multilineTextAlignment(.center)
+									.lineLimit(nil)
+									.fixedSize(horizontal: false, vertical: true)
+									.frame(maxWidth: .infinity)
+							}
+							
+							if let annee1981 = vm_rechauff.temp?.first {
+								Text("Température moyenne en 1981 : \(annee1981.value.formatted(.number.precision(.fractionLength(1)))) °C")
+									.foregroundStyle(.primary)
+									.multilineTextAlignment(.center)
+									.lineLimit(nil)
+									.fixedSize(horizontal: false, vertical: true)
+									.frame(maxWidth: .infinity)
+							}						
+							
+						}
+						
+						if let ecart = vm_rechauff.ecartAnnee {
+							Text("À \(vm_rechauff.ville.city), l'écart entre 1981 et \(String(vm_rechauff.selectedYear)) est de \(ecart.formatted(.number.precision(.fractionLength(1)).sign(strategy: .always(includingZero: false)))) °C")
+								.foregroundStyle(ecart > 0 ? .red : .blue)
+								.multilineTextAlignment(.center)
+								.lineLimit(nil)
+								.fixedSize(horizontal: false, vertical: true)
+								.frame(maxWidth: .infinity)
+						}					
 						
 					}else{
 
-						GraphView(temp: viewModel.temp)
+						Text("A \(vm_rechauff.ville.city), il y a une différence de \(vm_rechauff.dif.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2))))° depuis 1981")
+							.multilineTextAlignment(.center)
+							.foregroundStyle(.primary)
+							.lineLimit(nil)
+							.fixedSize(horizontal: false, vertical: true)
+							.frame(maxWidth: .infinity)
+
+						GraphView(temp: vm_rechauff.temp)
 
 					}
 					
+					Text("* Comparer deux moyennes sur dix ans limite l'effet des années exceptionnelles.")
+						.font(.footnote)
+						.foregroundStyle(.secondary)
+						
+					Text("* Les données sont tirées de l'API 'NASA POWER'")
+						.font(.footnote)
+						.foregroundStyle(.secondary)
+						.padding(.bottom, 3)
+						.padding(.top, -15)
+					
 				}
 				.padding()
+				.padding(.top, -30)
 
 				Spacer()
 			}
@@ -397,7 +464,7 @@ struct RechauffementVille: View{
 		}
 		.scrollBounceBehavior(.basedOnSize)
         .overlay{
-            if viewModel.isLoading{
+            if vm_rechauff.isLoading{
                 Color.black.opacity(0.3)
                     .ignoresSafeArea()
                 ProgressView("Chargement...")
@@ -407,7 +474,7 @@ struct RechauffementVille: View{
             }
         }
         .task(){
-            await viewModel.chargerVille()
+            await vm_rechauff.chargerVille()
         }
     }
     

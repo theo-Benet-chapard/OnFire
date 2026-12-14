@@ -229,11 +229,14 @@ struct ProductionEnergie: View {
 							let nouveauFavori = VilleFavorite(city: viewModel.ville.city, lat: viewModel.ville.lat, lon: viewModel.ville.lon)
 								context.insert(nouveauFavori) // Ajoute aux favoris
 						}label:{
+							
 							let estFavori = favoris.contains(where: { $0.city == viewModel.ville.city })
+							
 							Image(systemName: estFavori ? "star.fill" : "star")
 								.accessibilityLabel(Text("Étoile"))
 								.foregroundStyle(estFavori ? .yellow : .gray)
 								.font(.title3)
+								
 						}							
 						
 						Text("Sélectionné: \(viewModel.ville.city)")
@@ -280,26 +283,38 @@ struct ProductionEnergie: View {
                 .padding(.horizontal)
                 .padding(.top)
                 //sheet 1: celle pour le clavier
-                .sheet(isPresented: $viewModel.showKeyboardSheet) {
+                .sheet(isPresented: $viewModel.showKeyboardSheet){
+					
                     LocKeyboardSheet { textEmpl in
+					
                         viewModel.ville.city = textEmpl
+						
                         viewModel.rechercherLoc(textEmpl)
+						
                     }
                 }
                 //sheet 2: celle pour la map
-                .sheet(isPresented: $viewModel.showMapSheet) {
+                .sheet(isPresented: $viewModel.showMapSheet){
+					
                     LocMapSheet(ville: viewModel.ville, userLocation: viewModel.locationManager.userLocation) { newVille in
-                        Task {
+					
+                        Task{
+							
                             viewModel.isLoading = true
-                            defer { viewModel.isLoading = false }
-                            do {
+							
+                            defer{ viewModel.isLoading = false }
+							
+                            do{
+								
                                 viewModel.ville = newVille
                                 viewModel.ville.city = newVille.city
                                 viewModel.searchText = newVille.city
                                 viewModel.MajCamera()
-                            } catch {
+								
+                            }catch{
                                 print("Erreur sheet carte : \(error)")
                             }
+							
                         }
                     }
                 }
@@ -381,7 +396,8 @@ struct ProductionEnergie: View {
     //============================================ SHEETS ============================================
     
     //sheet 1 pour le keyboard
-    struct LocKeyboardSheet: View {
+    struct LocKeyboardSheet: View{
+		
         @Environment(\.dismiss) private var dismiss
         @State private var userInput = ""
 
@@ -391,8 +407,8 @@ struct ProductionEnergie: View {
             !userInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
 
-        var body: some View {
-            VStack(spacing: 20) {
+        var body: some View{
+            VStack(spacing: 20){
                 Text("Entrez une adresse")
                     .font(.headline)
 
@@ -401,8 +417,8 @@ struct ProductionEnergie: View {
                     .submitLabel(.done)
                     .onSubmit(validate)
 
-                HStack(spacing: 12) {
-                    Button("Annuler", role: .cancel) {
+                HStack(spacing: 12){
+                    Button("Annuler", role: .cancel){
                         dismiss()
                     }
                     .buttonStyle(.bordered)
@@ -416,7 +432,7 @@ struct ProductionEnergie: View {
             .presentationDetents([.height(220)])
         }
 
-        private func validate() {
+        private func validate(){
             guard canValidate else { return }
             onValidate(userInput)
             dismiss()
