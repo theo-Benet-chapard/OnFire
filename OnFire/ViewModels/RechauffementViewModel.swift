@@ -32,7 +32,7 @@ final class RechauffementViewModel {
     var isLoading = false
     
     //var pour le resultat sous forme de map
-    var selectedYear = 1981
+    var selectedYear = 2025
     
     //valeur par def si la loc echoue
     private let lon_def: Double = 1.909251
@@ -74,7 +74,8 @@ final class RechauffementViewModel {
                     try? await Task.sleep(for: .milliseconds(750))
                     guard !Task.isCancelled else { return }
                     majCamera()
-                }*/
+                }
+				*/
             } catch {
                 print("Error : \(error)")
             }

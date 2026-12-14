@@ -33,34 +33,35 @@ struct MoisPoint: Identifiable {
 final class ProductionEnergieViewModel {
     
     //valeur par def si la loc echoue
-    private let lon_def: Double = 1.909251
-    private let lat_def: Double = 47.902964
+		private let lon_def: Double = 1.909251
+		private let lat_def: Double = 47.902964
     
     //var indispensables pour la page
-    var isLoading = false
+		var isLoading = false
     
     //struct et var pour affichage et recherche
-    var ville: Ville
-    var searchText: String = ""
-    private let nasa = NasaService()
-    private let nominatim = NominatimService()
+		var ville: Ville
+		var searchText: String = ""
+		private let nasa = NasaService()
+		private let nominatim = NominatimService()
     
     //var pour la localisation et map
-    let locationManager = Location()
-    var cameraPosition: MapCameraPosition
-    var currentCamera: MapCamera?
+		let locationManager = Location()
+		var cameraPosition: MapCameraPosition
+		var currentCamera: MapCamera?
 
-    
     //var pour les calculs
-    var selectedInstallType: InstallType = .metre
-    var tailleInstallation: Double = 0.0
-    var tailleInputInstallation: String = ""
+		var selectedInstallType: InstallType = .metre
+		var tailleInstallation: Double = 0.0
+		var tailleInputInstallation: String = ""
     
     //resultats
-    var totalKWh: Double? = nil
-    var mensuel: [MoisPoint] = []
-    var moyKWH: Double = 0.0
-    var erreur: String? = nil
+		private let store: LienEnergie
+		var totalKWh: Double? = nil
+		
+		var mensuel: [MoisPoint] = []
+		var moyKWH: Double = 0.0
+		var erreur: String? = nil
 
     //hypothese: rendement d'un module ( que pour les m2 )
     //hypothese: les panneaux sont a plat ( pas d'inclinaison )
@@ -72,7 +73,7 @@ final class ProductionEnergieViewModel {
     
     
     // Initialisation corrigée (toutes les propriétés sont initialisées avant d'utiliser des méthodes)
-    init(ville: Ville = Ville(lat: "47.902964", lon: "1.909251", city: "Orléans")) {
+    init(ville: Ville = Ville(lat: "47.902964", lon: "1.909251", city: "Orléans"),stored: LienEnergie) {
         self.ville = ville
         self.searchText = ville.city
         self.cameraPosition = .region(
@@ -84,6 +85,7 @@ final class ProductionEnergieViewModel {
                 span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
             )
         )
+		self.store = stored
     }
 
     func rechercherLoc(_ query: String) {
@@ -96,7 +98,8 @@ final class ProductionEnergieViewModel {
                     ville = resultat
                     searchText = resultat.city
                     MajCamera()
-                }*/
+                }
+				*/
             } catch {
                 print("Error : \(error)")
             }
@@ -118,6 +121,7 @@ final class ProductionEnergieViewModel {
                 let resultat = try await nasa.getEnsoleillement(ville: ville, installation: installation)
 
                 totalKWh = resultat.total
+                store.totalKWH = totalKWh
                         
                 mensuel = resultat.mensuel
                     .sorted{ $0.key < $1.key }
@@ -136,7 +140,6 @@ final class ProductionEnergieViewModel {
         }
     }
 
-    // replaces nomDuMois
     private func nomCourtDuMois(_ numero: Int) -> String {
         var calendrier = Calendar(identifier: .gregorian)
         calendrier.locale = Locale(identifier: "fr_FR")
