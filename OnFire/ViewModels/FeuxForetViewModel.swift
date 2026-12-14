@@ -16,18 +16,23 @@ struct Recherche {
     }
 }
 
-// S'execute sur le thread principal
+// s'execute sur le thread principal
 @MainActor
 
-//S'actualise que ci le contenue de ce code change
+//s'actualise que si le contenue de ce code change
 @Observable
-final class FeuxForetViewModel {
+final class FeuxForetViewModel{
+	
     var form = Recherche()
     var feux: [Feux] = []
+	var nbFeuxPeriode: Int {
+		feux.count
+	}	
+	
     var ville: Ville
     var isLoading = false
     
-    // États pour les sheets et la caméra
+    //etats pour les sheets et la camera
     var showKeyboardSheet = false
     var showMapSheet = false
     var cameraPosition: MapCameraPosition
@@ -55,11 +60,15 @@ final class FeuxForetViewModel {
         )
     }
 
-    func rechercher() {
-        Task {
+    func rechercher(){
+		
+        Task{
+			
             isLoading = true
-            defer { isLoading = false }
-            do {
+			
+            defer{ isLoading = false }
+			
+            do{
                 let formatter = DateFormatter()
                 formatter.dateFormat = "yyyy-MM-dd"
                 formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -74,16 +83,20 @@ final class FeuxForetViewModel {
                     guard !Task.isCancelled else { return }
                     majCamera()
                 }*/
-            } catch {
+            }catch{
                 print("Error : \(error)")
             }
+			
         }
+		
     }
 
-    func localisationUser(lat: Double, lon: Double) async {
+    func localisationUser(lat: Double, lon: Double) async{
+		
         isLoading = true
-        defer { isLoading = false }
-        do {
+		
+        defer{ isLoading = false }
+        do{
             if let fetchedVille = try await nominatim.getVilleParCoordonnees(lat: lat, lon: lon) {
                 ville = fetchedVille
                 form.villeName = fetchedVille.city
@@ -91,12 +104,13 @@ final class FeuxForetViewModel {
                 form.dateFin = Date()
                 majCamera()
             }
-        } catch {
+        }catch{
             print("Erreur chargement coordonnées : \(error)")
         }
     }
 
-    func majCamera() {
+    func majCamera(){
+		
         cameraPosition = .region(
             MKCoordinateRegion(
                 center: CLLocationCoordinate2D(
@@ -105,14 +119,22 @@ final class FeuxForetViewModel {
                 ),
                 span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
             )
+			
         )
+		
     }
 
-    func zoom(factor: Double) {
+    func zoom(factor: Double){
+		
         guard var camera = currentCamera else { return }
+		
         camera.distance = min(max(camera.distance * factor, 200), 40_000_000)
-        withAnimation(.easeInOut(duration: 0.3)) {
+		
+        withAnimation(.easeInOut(duration: 0.3)){
+			
             cameraPosition = .camera(camera)
+			
         }
+		
     }
 }
