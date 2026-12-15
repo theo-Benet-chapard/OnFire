@@ -222,8 +222,9 @@ struct FeuxForet: View{
                     .background(.ultraThinMaterial)
                     .cornerRadius(12)
 					
+            }.task {
+                vm_feux.majCamera()
             }
-			
         }
     }
 	

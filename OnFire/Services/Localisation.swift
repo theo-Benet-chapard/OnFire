@@ -3,9 +3,10 @@ import CoreLocation
 import Combine
 
 // Partie pour la localisation
-class Location: NSObject, ObservableObject, CLLocationManagerDelegate {
-    let manager = CLLocationManager()
-    @Published var userLocation: CLLocationCoordinate2D?
+@Observable
+class Location: NSObject, CLLocationManagerDelegate {
+    @ObservationIgnored let manager = CLLocationManager()
+    var userLocation: CLLocationCoordinate2D?
 
     override init() {
         super.init()

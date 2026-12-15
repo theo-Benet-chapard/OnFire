@@ -50,10 +50,10 @@ struct MainTabView: View {
                 }
                 
                 ZStack {
-                    RechauffementVille(storeD: storeVille).id(storeVille.ville.city).tabPage(selectedTab == .home)
+                    RechauffementVille(storeD: storeVille).tabPage(selectedTab == .home)
                     ProductionEnergie(storeD: store,storeVille: storeVille).tabPage(selectedTab == .production)
                     RendementToitSolaire(storeD: store,storeVille: storeVille).tabPage(selectedTab == .rendement)
-                    FeuxForet(storeD: storeVille).id(storeVille.ville.city).tabPage(selectedTab == .feux)
+                    FeuxForet(storeD: storeVille).tabPage(selectedTab == .feux)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
