@@ -4,9 +4,9 @@ import Foundation
 class NasaService{
     private var nominatime = NominatimService()
     
-    func getRechauffementVille(ville: Ville) async throws -> (donnees: [(key: String, value: Double)], difference: Double) {
+    func getRechauffementVille(ville: Ville, date: String) async throws -> (donnees: [(key: String, value: Double)], difference: Double) {
                 
-        let url = URL(string: "https://power.larc.nasa.gov/api/temporal/monthly/point?parameters=T2M&community=RE&longitude=\(ville.lon)&latitude=\(ville.lat)&start=1981&end=2026&format=JSON")!
+        let url = URL(string: "https://power.larc.nasa.gov/api/temporal/monthly/point?parameters=T2M&community=RE&longitude=\(ville.lon)&latitude=\(ville.lat)&start=1981&end=\(date)&format=JSON")!
         
         let (data, response) = try await URLSession.shared.data(from: url)
 

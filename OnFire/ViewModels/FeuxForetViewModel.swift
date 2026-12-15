@@ -31,10 +31,12 @@ final class FeuxForetViewModel{
 	
     var ville: Ville
     var isLoading = false
+    var villesDisponibles: [Ville] = []
     
     //etats pour les sheets et la camera
     var showKeyboardSheet = false
     var showMapSheet = false
+    var showListSheet = false
     var cameraPosition: MapCameraPosition
     var currentCamera: MapCamera?
     var hasInitializedLocation = false
@@ -45,6 +47,9 @@ final class FeuxForetViewModel{
 
     private let lat_def: Double = 47.902964
     private let lon_def: Double = 1.909251
+    
+    var userInput = ""
+
 
     init(ville: Ville = Ville(lat: "47.902964", lon: "1.909251", city: "Orléans")) {
         self.ville = ville
@@ -60,14 +65,32 @@ final class FeuxForetViewModel{
         )
     }
 
-    func rechercher(){
-		
+    func villeDispo(){
         Task{
-			
-            isLoading = true
-			
             defer{ isLoading = false }
+            isLoading = true
+            do{
+                let resultats = try await nominatim.getVille(ville: userInput)
+                if resultats.count > 1 {
+                    villesDisponibles = resultats.compactMap { $0 }
+                    showListSheet = true
+                }
+            }catch{
+                print("Error : \(error)")
+            }
 			
+        }
+		
+    }
+    
+    func selectedVille(newVille : Ville){
+        
+        Task{
+            
+            isLoading = true
+            
+            defer{ isLoading = false }
+            
             do{
                 let formatter = DateFormatter()
                 formatter.dateFormat = "yyyy-MM-dd"
@@ -76,19 +99,18 @@ final class FeuxForetViewModel{
                 let strDebut = formatter.string(from: form.dateDebut)
                 let strFin = formatter.string(from: form.dateFin)
                 
-                /*if let resultatVille = try await nominatim.getVille(ville: form.villeName) {
-                    ville = resultatVille
-                    feux = try await nasaFirm.getFeux(ville: ville, debut: strDebut, Fin: strFin)
-                    try? await Task.sleep(for: .milliseconds(750))
-                    guard !Task.isCancelled else { return }
-                    majCamera()
-                }*/
+                ville = newVille
+                feux = try await nasaFirm.getFeux(ville: ville, debut: strDebut, fin: strFin)
+                try? await Task.sleep(for: .milliseconds(750))
+                guard !Task.isCancelled else { return }
+                majCamera()
+                showListSheet = false
             }catch{
                 print("Error : \(error)")
             }
-			
+            
         }
-		
+        
     }
 
     func localisationUser(lat: Double, lon: Double) async{

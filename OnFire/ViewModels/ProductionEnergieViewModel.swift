@@ -41,6 +41,7 @@ final class ProductionEnergieViewModel {
     
     //struct et var pour affichage et recherche
 		var ville: Ville
+        var villesDisponibles: [Ville] = []
 		var searchText: String = ""
 		private let nasa = NasaService()
 		private let nominatim = NominatimService()
@@ -70,6 +71,7 @@ final class ProductionEnergieViewModel {
     //var pour les sheet
     var showKeyboardSheet = false
     var showMapSheet = false
+    var showListSheet = false
     
     
     // Initialisation corrigée (toutes les propriétés sont initialisées avant d'utiliser des méthodes)
@@ -88,21 +90,56 @@ final class ProductionEnergieViewModel {
 		self.store = stored
     }
 
-    func rechercherLoc(_ query: String) {
+    func selectedVille(newVille : Ville){
+        
         Task{
+            
             isLoading = true
+            
             defer{ isLoading = false }
+            
             do{
-                /*if var resultat = try await nominatim.getVille(ville: query){
-                    if resultat.city.isEmpty { resultat.city = query }
-                    ville = resultat
-                    searchText = resultat.city
-                    MajCamera()
-                }
-				*/
-            } catch {
+                ville = newVille
+                calculerRendement()
+                showListSheet = false
+            }catch{
                 print("Error : \(error)")
             }
+            
+        }
+        
+    }
+    
+    func villeDispo(input: String){
+        Task{
+            defer{ isLoading = false }
+            isLoading = true
+            do{
+                let resultats = try await nominatim.getVille(ville: input)
+                if resultats.count > 1 {
+                    villesDisponibles = resultats.compactMap { $0 }
+                    showListSheet = true
+                }
+            }catch{
+                print("Error : \(error)")
+            }
+            
+        }
+        
+    }
+    
+    func localisation(lat: Double, lon: Double) async{
+        
+        isLoading = true
+        
+        defer{ isLoading = false }
+        do{
+            if let fetchedVille = try await nominatim.getVilleParCoordonnees(lat: lat, lon: lon) {
+                ville = fetchedVille
+                calculerRendement()
+            }
+        }catch{
+            print("Erreur chargement coordonnées : \(error)")
         }
     }
     
@@ -146,7 +183,7 @@ final class ProductionEnergieViewModel {
         return calendrier.shortStandaloneMonthSymbols[numero - 1]   // "janv.", "févr."...
     }
     
-    func MajCamera(){
+    func majCamera(){
         cameraPosition = .region(
             MKCoordinateRegion(
                 center: CLLocationCoordinate2D(

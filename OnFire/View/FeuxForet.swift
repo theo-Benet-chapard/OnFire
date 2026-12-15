@@ -80,7 +80,7 @@ struct FeuxForet: View{
 
                     Button{
 						
-                        vm_feux.rechercher()
+                        vm_feux.villeDispo()
 						
                     }label:{
 						
@@ -119,10 +119,17 @@ struct FeuxForet: View{
             }
             .padding(.horizontal)
             .padding(.top)
+            .sheet(isPresented: $vm_feux.showListSheet) {
+                LocListSheet(vm_feux: vm_feux) { villeChoisie in
+                    Task {
+                        vm_feux.selectedVille(newVille: villeChoisie)
+                    }
+                }
+            }
 			//sheet 1: celle pour le clavier
             .sheet(isPresented: $vm_feux.showKeyboardSheet){
 				
-                LocKeyboardSheet{ textEmpl in
+                LocKeyboardSheet(vm_feux: vm_feux){ textEmpl in
                     vm_feux.form.villeName = textEmpl
                 }
 				
@@ -138,13 +145,7 @@ struct FeuxForet: View{
                         defer { vm_feux.isLoading = false }
 						
                         do{
-							
-                            vm_feux.ville = newVille
-                            vm_feux.form.villeName = newVille.city
-                            vm_feux.majCamera()
-							
-                        }catch{
-                            print("Erreur sheet carte : \(error)")
+                            await vm_feux.localisationUser(lat: Double(newVille.lat) ?? 47.902964,lon: Double(newVille.lon) ?? 1.909251)
                         }
 						
                     }
@@ -351,55 +352,69 @@ struct FeuxForet: View{
 	}
 	
 	
-	//FONCTIONS A ADAPTER POUR LA MAP QUI AFFICHE LES FEUX
-	/*
-	private func zoomMF(factor: Double) {
-		guard let cam = currentCameraMF else { return }
-		withAnimation {
-			cameraPositionMF = .camera(MapCamera(
-				centerCoordinate: cam.centerCoordinate,
-				distance: cam.distance * factor,
-				heading: cam.heading,
-				pitch: cam.pitch
-			))
-		}
-	}
-	*/
-	/*
-	 private func centerOnUserMF(){
-		guard let user = userLocation else { return }
-		withAnimation {
-			cameraPosition = .region(MKCoordinateRegion(
-				center: user,
-				span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
-			))
-		}
-	}
-	*/
-	/*
-	private func centerOnSelection() {
-		withAnimation {
-			cameraPosition = .region(MKCoordinateRegion(
-				center: coordinate(of: selectedVille),
-				span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
-			))
-		}
-	}
-	*/
-	
-	
 	//============================================ SHEETS ============================================
+    
+    struct LocListSheet: View {
+        @Environment(\.dismiss) private var dismiss
+        @Bindable var vm_feux: FeuxForetViewModel
+
+        let onSelect: (Ville) -> Void
+
+        var body: some View {
+            NavigationStack {
+                VStack {
+                    if vm_feux.villesDisponibles.isEmpty {
+                        ContentUnavailableView(
+                            "Aucun résultat",
+                            systemImage: "magnifyingglass",
+                            description: Text("Essayez de modifier votre recherche.")
+                        )
+                    } else {
+                        List(vm_feux.villesDisponibles, id: \.city) { ville in
+                            Button {
+                                onSelect(ville)
+                                dismiss()
+                            } label: {
+                                HStack {
+                                    Image(systemName: "mappin.and.ellipse")
+                                        .foregroundStyle(.red)
+                                    Text(ville.city + ", Lat: " + ville.lat + " Lon: " + ville.lon)
+                                        .foregroundStyle(.primary)
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .padding(.vertical, 4)
+                            }
+                        }
+                        .listStyle(.plain)
+                    }
+                }
+                .navigationTitle("Villes trouvées")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Annuler") {
+                            dismiss()
+                        }
+                    }
+                }
+            }
+            .presentationDetents([.medium, .large])
+        }
+    }
     
     //sheet 1 pour le keyboard
 	struct LocKeyboardSheet: View{
 		
         @Environment(\.dismiss) private var dismiss
-        @State private var userInput = ""
+        @State var vm_feux: FeuxForetViewModel
 
         let onValidate: (String) -> Void
 
         private var canValidate: Bool {
-            !userInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            !vm_feux.userInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
 
         var body: some View{
@@ -407,7 +422,7 @@ struct FeuxForet: View{
                 Text("Entrez une adresse")
                     .font(.headline)
 
-                TextField("Ex : Orléans", text: $userInput)
+                TextField("Ex : Orléans", text: $vm_feux.userInput)
                     .textFieldStyle(.roundedBorder)
                     .submitLabel(.done)
                     .onSubmit(validate)
@@ -429,7 +444,7 @@ struct FeuxForet: View{
 
         private func validate(){
             guard canValidate else { return }
-            onValidate(userInput)
+            onValidate(vm_feux.userInput)
             dismiss()
         }
     }
@@ -623,6 +638,8 @@ struct FeuxForet: View{
         
         private func validate(){
             guard hasPicked else { return }
+            print("la")
+            print(selectedVille)
             onValidate(selectedVille)
             dismiss()
         }

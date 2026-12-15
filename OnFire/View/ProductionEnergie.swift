@@ -282,41 +282,31 @@ struct ProductionEnergie: View {
                 }
                 .padding(.horizontal)
                 .padding(.top)
+                .sheet(isPresented: $viewModel.showListSheet) {
+                    LocListSheet(viewModel: viewModel) { villeChoisie in
+                        Task {
+                            viewModel.selectedVille(newVille: villeChoisie)
+                        }
+                    }
+                }
                 //sheet 1: celle pour le clavier
                 .sheet(isPresented: $viewModel.showKeyboardSheet){
 					
                     LocKeyboardSheet { textEmpl in
-					
-                        viewModel.ville.city = textEmpl
-						
-                        viewModel.rechercherLoc(textEmpl)
-						
+                        viewModel.villeDispo(input: textEmpl)
                     }
                 }
                 //sheet 2: celle pour la map
                 .sheet(isPresented: $viewModel.showMapSheet){
 					
                     LocMapSheet(ville: viewModel.ville, userLocation: viewModel.locationManager.userLocation) { newVille in
-					
                         Task{
-							
                             viewModel.isLoading = true
-							
-                            defer{ viewModel.isLoading = false }
-							
-                            do{
-								
-                                viewModel.ville = newVille
-                                viewModel.ville.city = newVille.city
-                                viewModel.searchText = newVille.city
-                                viewModel.MajCamera()
-								
-                            }catch{
-                                print("Erreur sheet carte : \(error)")
+                            defer { viewModel.isLoading = false }
+                            do {
+                                await viewModel.localisation(lat: Double(newVille.lat) ?? 47.902964,lon: Double(newVille.lon) ?? 1.909251)
                             }
-							
-                        }
-                    }
+                        }                    }
                 }
                 
                 
@@ -394,6 +384,58 @@ struct ProductionEnergie: View {
     }
     
     //============================================ SHEETS ============================================
+    
+    struct LocListSheet: View {
+        @Environment(\.dismiss) private var dismiss
+        @State var viewModel: ProductionEnergieViewModel
+
+        let onSelect: (Ville) -> Void
+
+        var body: some View {
+            NavigationStack {
+                VStack {
+                    if viewModel.villesDisponibles.isEmpty {
+                        ContentUnavailableView(
+                            "Aucun résultat",
+                            systemImage: "magnifyingglass",
+                            description: Text("Essayez de modifier votre recherche.")
+                        )
+                    } else {
+                        List(viewModel.villesDisponibles, id: \.city) { ville in
+                            Button {
+                                onSelect(ville)
+                                dismiss()
+                            } label: {
+                                HStack {
+                                    Image(systemName: "mappin.and.ellipse")
+                                        .foregroundStyle(.red)
+                                    Text(ville.city + ", Lat: " + ville.lat + " Lon: " + ville.lon)
+                                        .foregroundStyle(.primary)
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .padding(.vertical, 4)
+                            }
+                        }
+                        .listStyle(.plain)
+                    }
+                }
+                .navigationTitle("Villes trouvées")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Annuler") {
+                            dismiss()
+                        }
+                    }
+                }
+            }
+            .presentationDetents([.medium, .large])
+        }
+    }
+    
     
     //sheet 1 pour le keyboard
     struct LocKeyboardSheet: View{

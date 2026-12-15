@@ -11,9 +11,9 @@ final class RechauffementViewModel {
     // Sheets et Caméra
     var showKeyboardSheet = false
     var showMapSheet = false
+    var showListSheet = false
     var cameraPosition: MapCameraPosition
     var currentCamera: MapCamera?
-
     
     //var pour le graphique
     var progress = 0.0
@@ -26,6 +26,7 @@ final class RechauffementViewModel {
     private let nominatim = NominatimService()
     var dif: Double = 0.0
     let locationManager = Location()
+    var hasInitializedLocation = false
     
     //var indisp pour la page
     var select: Visuel = .card
@@ -33,6 +34,8 @@ final class RechauffementViewModel {
     
     //var pour le resultat sous forme de card
     var selectedYear = 2025
+    
+    var villesDisponibles: [Ville] = []
     
 
 	//diff entre annee selectionne et 1981
@@ -85,29 +88,67 @@ final class RechauffementViewModel {
         isLoading = true
         defer { isLoading = false }
         do {
-            (temp, dif) = try await nasa.getRechauffementVille(ville: ville)
+            (temp, dif) = try await nasa.getRechauffementVille(ville: ville, date: String(selectedYear))
         } catch {
             print("Erreur chargement initial NASA : \(error)")
         }
     }
-
-    func rechercherLoc() {
-        Task {
+    
+    func villeDispo(){
+        Task{
+            defer{ isLoading = false }
             isLoading = true
-            defer { isLoading = false }
-            do {
-                /*if let resultatVille = try await nominatim.getVille(ville: searchText) {
-                    ville = resultatVille
-                    (temp, dif) = try await nasa.getRechauffementVille(ville: ville)
-                    try? await Task.sleep(for: .milliseconds(750))
-                    guard !Task.isCancelled else { return }
-                    majCamera()
+            do{
+                let resultats = try await nominatim.getVille(ville: searchText)
+                if resultats.count > 1 {
+                    villesDisponibles = resultats.compactMap { $0 }
+                    showListSheet = true
                 }
-				*/
-            } catch {
+            }catch{
                 print("Error : \(error)")
             }
+            
         }
+        
+    }
+    
+    func localisation(lat: Double, lon: Double) async{
+        
+        isLoading = true
+        
+        defer{ isLoading = false }
+        do{
+            if let fetchedVille = try await nominatim.getVilleParCoordonnees(lat: lat, lon: lon) {
+                ville = fetchedVille
+                (temp, dif) = try await nasa.getRechauffementVille(ville: ville, date: String(selectedYear))
+                majCamera()
+            }
+        }catch{
+            print("Erreur chargement coordonnées : \(error)")
+        }
+    }
+    
+    func selectedVille(newVille : Ville){
+        
+        Task{
+            
+            isLoading = true
+            
+            defer{ isLoading = false }
+            
+            do{
+                ville = newVille
+                (temp, dif) = try await nasa.getRechauffementVille(ville: ville, date: String(selectedYear))
+                try? await Task.sleep(for: .milliseconds(200))
+                guard !Task.isCancelled else { return }
+                majCamera()
+                showListSheet = false
+            }catch{
+                print("Error : \(error)")
+            }
+            
+        }
+        
     }
 
     func majCamera() {
