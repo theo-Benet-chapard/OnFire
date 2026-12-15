@@ -294,3 +294,5 @@ L'application interroge l'API NASA FIRMS (produit `VIIRS_SNPP_SP`, archive stand
 - `OnFire/Models/` : modèles décodés (`Temperature`, `Ensoleillement`, `Feux`, `Ville`, `VilleFavorite`).
 
 Les villes favorites sont persistées entre deux exécutions grâce à SwiftData et sont accessibles depuis le menu hamburger (`Drawer`).
+
+Lien du projet github : https://github.com/theo-Benet-chapard/OnFire.git
