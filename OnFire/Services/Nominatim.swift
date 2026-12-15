@@ -1,18 +1,19 @@
 import Foundation
 
-class NominatimService {
-    func getVille(ville: String) async throws -> Ville? {
-        let url = URL(string: "https://nominatim.openstreetmap.org/search?q=\(ville)&format=jsonv2&limit=1")!
+class NominatimService{
+	
+    func getVille(ville: String) async throws -> [Ville?]{
+        let url = URL(string: "https://nominatim.openstreetmap.org/search?q=\(ville)&format=jsonv2")!
         let (data, response) = try await URLSession.shared.data(from: url)
 
         guard let http = response as? HTTPURLResponse,
-              (200..<300).contains(http.statusCode) else {
+              (200..<300).contains(http.statusCode) else{
             throw URLError(.badServerResponse)
         }
         
-         let result = try JSONDecoder().decode([Ville].self, from: data)
+        let result = try JSONDecoder().decode([Ville].self, from: data)
         
-        return result.first
+        return result
     }
     
     func getVilleParCoordonnees(lat: Double, lon: Double) async throws -> Ville? {
@@ -24,7 +25,7 @@ class NominatimService {
               (200..<300).contains(http.statusCode) else {
             throw URLError(.badServerResponse)
         }
-            
+
         let result = try JSONDecoder().decode(Ville.self, from: data)
         return result
     }

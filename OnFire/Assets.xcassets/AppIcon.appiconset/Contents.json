@@ -1,0 +1,38 @@
+{
+  "images" : [
+    {
+      "filename" : "lucid-origin_A_minimalist_1024x1024_app_icon_solid_mustard-yellow_background_a_single_bold_wh-0.png",
+      "idiom" : "universal",
+      "platform" : "ios",
+      "size" : "1024x1024"
+    },
+    {
+      "appearances" : [
+        {
+          "appearance" : "luminosity",
+          "value" : "dark"
+        }
+      ],
+      "filename" : "lucid-origin_A_minimalist_1024x1024_app_icon_solid_mustard-yellow_background_a_single_bold_wh-0 1.png",
+      "idiom" : "universal",
+      "platform" : "ios",
+      "size" : "1024x1024"
+    },
+    {
+      "appearances" : [
+        {
+          "appearance" : "luminosity",
+          "value" : "tinted"
+        }
+      ],
+      "filename" : "lucid-origin_A_minimalist_1024x1024_app_icon_solid_mustard-yellow_background_a_single_bold_wh-0 2.png",
+      "idiom" : "universal",
+      "platform" : "ios",
+      "size" : "1024x1024"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}
