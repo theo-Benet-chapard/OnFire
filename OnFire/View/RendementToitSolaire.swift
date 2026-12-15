@@ -280,7 +280,7 @@ struct RendementToitSolaire: View {
 									.multilineTextAlignment(.leading)
 									.foregroundStyle(.primary)
 								
-								if let retour = vm_RendTS.temps_Retour {
+								if let retour = vm_RendTS.temps_retour {
 								
 									Text("Temps de retour: ~ \(retour.formatted(.number.precision(.fractionLength(1)))) \(retour == 1 ? "an" : "ans")")
 										.multilineTextAlignment(.leading)

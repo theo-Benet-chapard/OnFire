@@ -76,7 +76,7 @@ final class RendementToitSolaireViewModel {
 			}
 
 			//nil si pas rembourse en 25 ans
-			var temps_Retour: Double? {
+			var temps_retour: Double? {
 				guard prixDevis > 0 else { return nil }
 				var avant = 0.0
 				for point in gainsCumules {
@@ -139,26 +139,6 @@ final class RendementToitSolaireViewModel {
 
 		return Double(normalized)
 	}
-	/*
-    func rechercherLoc(_ query: String){
-        Task {
-            isLoading = true
-            defer { isLoading = false }
-            do {
-                
-				if var resultat = try await nominatim.getVille(ville: query) {
-                    if resultat.city.isEmpty { resultat.city = query }
-                    ville = resultat
-                    searchText = resultat.city
-                    majCamera()
-                }
-				
-            } catch {
-                print("Error : \(error)")
-            }
-        }
-    }
-    */
 	
     func calculerRendement(){
    		
@@ -171,19 +151,5 @@ final class RendementToitSolaireViewModel {
 		//revenus vente kWh
 			revenusInjection = kwhInjectes * prixVenteKWH				
     }
-/*
-    func majCamera(){
-        cameraPosition = .region(
-            MKCoordinateRegion(
-                center: CLLocationCoordinate2D(
-                    latitude: Double(ville.lat) ?? lat_def,
-                    longitude: Double(ville.lon) ?? lon_def
-                ),
-                span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
-            )
-        )
-    }
-	
-	*/
 	
 }

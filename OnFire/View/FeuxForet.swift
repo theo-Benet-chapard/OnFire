@@ -128,7 +128,7 @@ struct FeuxForet: View{
             .sheet(isPresented: $vm_feux.showKeyboardSheet){
 				
                 LocKeyboardSheet(vm_feux: vm_feux){ textEmpl in
-                    vm_feux.form.villeName = textEmpl
+                    vm_feux.villeDispo()
                 }
 				
             }

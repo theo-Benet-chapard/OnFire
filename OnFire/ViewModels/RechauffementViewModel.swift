@@ -93,6 +93,8 @@ final class RechauffementViewModel {
                 if resultats.count > 1 {
                     villesDisponibles = resultats.compactMap { $0 }
                     showListSheet = true
+                }else{
+                    selectedVille(newVille: resultats.first.flatMap { $0 } ?? self.store.ville)
                 }
             }catch{
                 print("Error : \(error)")

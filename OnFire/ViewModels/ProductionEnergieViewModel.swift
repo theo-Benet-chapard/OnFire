@@ -109,7 +109,6 @@ final class ProductionEnergieViewModel {
         }
         
     }
-    
     func villeDispo(input: String){
         Task{
             defer{ isLoading = false }
@@ -119,6 +118,8 @@ final class ProductionEnergieViewModel {
                 if resultats.count > 1 {
                     villesDisponibles = resultats.compactMap { $0 }
                     showListSheet = true
+                }else{
+                    selectedVille(newVille: resultats.first.flatMap { $0 } ?? self.storeVille.ville)
                 }
             }catch{
                 print("Error : \(error)")
