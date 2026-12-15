@@ -70,13 +70,13 @@ final class RendementToitSolaireViewModel {
 			var gainsCumules: [GainPoint] {
 				var cumul = 0.0
 				return [GainPoint(annee: 0, cumul: 0)] + (1...25).map { annee in
-					let prix = prixBase * pow(1 + evoAnnukwh, Double(annee - 1))
-					cumul += economies_conso + revenusInjection
+					cumul +=  revenusInjection * pow(1 + evoAnnukwh, Double(annee - 1)) + economies_conso
 					return GainPoint(annee: annee, cumul: cumul)
 				}
 			}
 
-			var temps_Retour: Double? {   // nil = not paid back within 25 years
+			//nil si pas rembourse en 25 ans
+			var temps_Retour: Double? {
 				guard prixDevis > 0 else { return nil }
 				var avant = 0.0
 				for point in gainsCumules {
@@ -104,11 +104,7 @@ final class RendementToitSolaireViewModel {
 		
 		//revenus vente kWh
 			var revenusInjection: Double = 0.0
-
-		//temps de retour sur investissement
-			var temps_retour: Double = 0.0
-
-		
+	
 
     // Initialisation corrigée
     init(stored: LienEnergie, storeD: VilleGlobal) {
@@ -173,11 +169,7 @@ final class RendementToitSolaireViewModel {
 			economies_conso = ( conso_HC * prixHC ) + ( conso_HP * prixHP )	
 		
 		//revenus vente kWh
-			revenusInjection = kwhInjectes * prixVenteKWH
-			
-		//temps retour = prix du devis / somme des economies et revenus generes
-			temps_retour = prixDevis / ( economies_conso + revenusInjection )
-				
+			revenusInjection = kwhInjectes * prixVenteKWH				
     }
 /*
     func majCamera(){
