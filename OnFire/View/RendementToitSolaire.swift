@@ -280,9 +280,13 @@ struct RendementToitSolaire: View {
 									.multilineTextAlignment(.leading)
 									.foregroundStyle(.primary)
 								
-								Text("Temps de retour: ~ \(vm_RendTS.temps_retour.formatted(.number.precision(.fractionLength(1)))) \(vm_RendTS.temps_retour == 1 ? "an" : "ans")")
-									.multilineTextAlignment(.leading)
-									.foregroundStyle(.primary)
+								if let retour = vm_RendTS.temps_Retour {
+								
+									Text("Temps de retour: ~ \(retour.formatted(.number.precision(.fractionLength(1)))) \(retour == 1 ? "an" : "ans")")
+										.multilineTextAlignment(.leading)
+										.foregroundStyle(.primary)
+									
+								}
 								
 							}
 							.padding(.top, 15)
