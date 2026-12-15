@@ -40,7 +40,7 @@ final class ProductionEnergieViewModel {
 		var isLoading = false
     
     //struct et var pour affichage et recherche
-		var ville: Ville
+        let storeVille: VilleGlobal
         var villesDisponibles: [Ville] = []
 		var searchText: String = ""
 		private let nasa = NasaService()
@@ -75,14 +75,14 @@ final class ProductionEnergieViewModel {
     
     
     // Initialisation corrigée (toutes les propriétés sont initialisées avant d'utiliser des méthodes)
-    init(ville: Ville = Ville(lat: "47.902964", lon: "1.909251", city: "Orléans"),stored: LienEnergie) {
-        self.ville = ville
-        self.searchText = ville.city
+    init(stored: LienEnergie, storeVille: VilleGlobal) {
+        self.storeVille = storeVille
+        self.searchText = self.storeVille.ville.city
         self.cameraPosition = .region(
             MKCoordinateRegion(
                 center: CLLocationCoordinate2D(
-                    latitude: Double(ville.lat) ?? 47.902964,
-                    longitude: Double(ville.lon) ?? 1.909251
+                    latitude: Double(self.storeVille.ville.lat) ?? 47.902964,
+                    longitude: Double(self.storeVille.ville.lon) ?? 1.909251
                 ),
                 span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
             )
@@ -99,7 +99,7 @@ final class ProductionEnergieViewModel {
             defer{ isLoading = false }
             
             do{
-                ville = newVille
+                self.storeVille.ville = newVille
                 calculerRendement()
                 showListSheet = false
             }catch{
@@ -135,7 +135,7 @@ final class ProductionEnergieViewModel {
         defer{ isLoading = false }
         do{
             if let fetchedVille = try await nominatim.getVilleParCoordonnees(lat: lat, lon: lon) {
-                ville = fetchedVille
+                self.storeVille.ville = fetchedVille
                 calculerRendement()
             }
         }catch{
@@ -155,7 +155,7 @@ final class ProductionEnergieViewModel {
                     ? .surface(m2: tailleInstallation, rendement: rendementModule)
                     : .puissanceCrete(kWc: tailleInstallation)
 
-                let resultat = try await nasa.getEnsoleillement(ville: ville, installation: installation)
+                let resultat = try await nasa.getEnsoleillement(ville: self.storeVille.ville, installation: installation)
 
                 totalKWh = resultat.total
                 store.totalKWH = totalKWh
@@ -187,8 +187,8 @@ final class ProductionEnergieViewModel {
         cameraPosition = .region(
             MKCoordinateRegion(
                 center: CLLocationCoordinate2D(
-                    latitude: Double(ville.lat) ?? lat_def,
-                    longitude: Double(ville.lon) ?? lon_def
+                    latitude: Double(self.storeVille.ville.lat) ?? lat_def,
+                    longitude: Double(self.storeVille.ville.lon) ?? lon_def
                 ),
                 span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
             )

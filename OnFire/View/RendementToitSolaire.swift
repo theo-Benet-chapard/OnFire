@@ -109,8 +109,8 @@ struct RendementToitSolaire: View {
 	@State private var showResults: Bool = false
 	
     // Initialisation corrigée (toutes les propriétés sont initialisées avant d'utiliser des méthodes)
-    init(ville: Ville = Ville(lat: "47.902964", lon: "1.909251", city: "Orléans"), storeD: LienEnergie) {
-        _vm_RendTS = State(initialValue: RendementToitSolaireViewModel(ville: ville, stored: storeD))
+    init(storeD: LienEnergie, storeVille: VilleGlobal) {
+        _vm_RendTS = State(initialValue: RendementToitSolaireViewModel(stored: storeD, storeD: storeVille))
     }
     	
     var body: some View{
@@ -120,7 +120,7 @@ struct RendementToitSolaire: View {
             VStack(spacing: 8){
                 
                 //titre de la fonctionnalite
-                Text("Quel serait le retour sur investissement de votre installation ?")
+                Text("Retour sur investissement")
                     .font(.title)
                     .bold()
                     .multilineTextAlignment(.center)

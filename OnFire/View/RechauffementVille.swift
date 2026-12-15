@@ -218,8 +218,8 @@ struct RechauffementVille: View{
     // Définition des 3 colonnes pour la grille de cartes
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
     
-    init(ville: Ville = Ville(lat: "47.902964", lon: "1.909251", city: "Orléans")) {
-        _vm_rechauff = State(initialValue: RechauffementViewModel(ville: ville))
+    init(storeD: VilleGlobal) {
+        _vm_rechauff = State(initialValue: RechauffementViewModel(storeD: storeD))
     }
 
     var body: some View{
@@ -229,7 +229,7 @@ struct RechauffementVille: View{
             VStack{
         
                 //titre de la fonctionnalite
-                Text("De combien votre ville s'est-elle réchauffée ?")
+                Text("Réchauffement de votre ville")
                     .font(.title)
                     .bold()
                     .multilineTextAlignment(.center)
@@ -277,17 +277,17 @@ struct RechauffementVille: View{
 
                     HStack{
                         Button{
-                            let nouveauFavori = VilleFavorite(city: vm_rechauff.ville.city, lat: vm_rechauff.ville.lat, lon: vm_rechauff.ville.lon)
+                            let nouveauFavori = VilleFavorite(city: vm_rechauff.store.ville.city, lat: vm_rechauff.store.ville.lat, lon: vm_rechauff.store.ville.lon)
                             context.insert(nouveauFavori) // Ajoute aux favoris
                         }label:{
-                            let estFavori = favoris.contains(where: { $0.city == vm_rechauff.ville.city })
+                            let estFavori = favoris.contains(where: { $0.city == vm_rechauff.store.ville.city })
                             Image(systemName: estFavori ? "star.fill" : "star")
                                 .accessibilityLabel(Text("Étoile"))
                                 .foregroundStyle(estFavori ? .yellow : .gray)
                                 .font(.title3)
                         }
                         
-                        Text("Sélectionné: \(vm_rechauff.ville.city)")
+                        Text("Sélectionné: \(vm_rechauff.store.ville.city)")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
@@ -309,7 +309,7 @@ struct RechauffementVille: View{
                 }
                 //sheet 2: celle pour la map
                 .sheet(isPresented: $vm_rechauff.showMapSheet){
-                    LocMapSheet(ville: vm_rechauff.ville, userLocation: vm_rechauff.locationManager.userLocation) { newVille in
+                    LocMapSheet(ville: vm_rechauff.store.ville, userLocation: vm_rechauff.locationManager.userLocation) { newVille in
                         Task{
                             vm_rechauff.isLoading = true
                             defer { vm_rechauff.isLoading = false }
@@ -406,7 +406,7 @@ struct RechauffementVille: View{
                         }
                         
                         if let ecart = vm_rechauff.ecartAnnee {
-                            Text("À \(vm_rechauff.ville.city), l'écart entre 1981 et \(String(vm_rechauff.selectedYear)) est de \(ecart.formatted(.number.precision(.fractionLength(1)).sign(strategy: .always(includingZero: false)))) °C")
+                            Text("À \(vm_rechauff.store.ville.city), l'écart entre 1981 et \(String(vm_rechauff.selectedYear)) est de \(ecart.formatted(.number.precision(.fractionLength(1)).sign(strategy: .always(includingZero: false)))) °C")
                                 .foregroundStyle(ecart > 0 ? .red : .blue)
                                 .multilineTextAlignment(.center)
                                 .lineLimit(nil)
@@ -455,7 +455,7 @@ struct RechauffementVille: View{
                         
                     }else{
 
-                        Text("A \(vm_rechauff.ville.city), il y a une différence de \(vm_rechauff.dif.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2))))° depuis 1981")
+                        Text("A \(vm_rechauff.store.ville.city), il y a une différence de \(vm_rechauff.dif.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2))))° depuis 1981")
                             .multilineTextAlignment(.center)
                             .foregroundStyle(.primary)
                             .lineLimit(nil)
@@ -495,9 +495,15 @@ struct RechauffementVille: View{
                     .cornerRadius(12)
             }
         }
-        .task(){
-            await vm_rechauff.chargerVille()
-        }
+        .onChange(of: vm_rechauff.locationManager.userLocation, initial: true) { _, newLocation in
+
+            if let userLoc = newLocation, !vm_rechauff.hasInitializedLocation {
+                    vm_rechauff.hasInitializedLocation = true
+                    Task {
+                        await vm_rechauff.localisation(lat: userLoc.latitude, lon: userLoc.longitude)
+                    }
+                }
+            }
     }
     
     //============================================ SHEETS ============================================

@@ -139,8 +139,8 @@ struct ProductionEnergie: View {
     @Query private var favoris: [VilleFavorite]
 	
     // Initialisation corrigée (toutes les propriétés sont initialisées avant d'utiliser des méthodes)
-    init(ville: Ville = Ville(lat: "47.902964", lon: "1.909251", city: "Orléans"), storeD: LienEnergie) {
-        _viewModel = State(initialValue: ProductionEnergieViewModel(ville: ville, stored: storeD))
+    init(storeD: LienEnergie, storeVille: VilleGlobal) {
+        _viewModel = State(initialValue: ProductionEnergieViewModel(stored: storeD, storeVille: storeVille))
     }
     
     var body: some View {
@@ -150,7 +150,7 @@ struct ProductionEnergie: View {
             VStack(spacing: 8) {
                 
                 //titre de la fonctionnalite
-                Text("Combien votre toit produirait - il en énergie ?")
+                Text("Production d'énergie")
                     .font(.title)
                     .bold()
                     .multilineTextAlignment(.center)
@@ -226,11 +226,11 @@ struct ProductionEnergie: View {
 					HStack{
 
 						Button{
-							let nouveauFavori = VilleFavorite(city: viewModel.ville.city, lat: viewModel.ville.lat, lon: viewModel.ville.lon)
+                            let nouveauFavori = VilleFavorite(city: viewModel.storeVille.ville.city, lat: viewModel.storeVille.ville.lat, lon: viewModel.storeVille.ville.lon)
 								context.insert(nouveauFavori) // Ajoute aux favoris
 						}label:{
 							
-							let estFavori = favoris.contains(where: { $0.city == viewModel.ville.city })
+							let estFavori = favoris.contains(where: { $0.city == viewModel.storeVille.ville.city })
 							
 							Image(systemName: estFavori ? "star.fill" : "star")
 								.accessibilityLabel(Text("Étoile"))
@@ -239,7 +239,7 @@ struct ProductionEnergie: View {
 								
 						}							
 						
-						Text("Sélectionné: \(viewModel.ville.city)")
+						Text("Sélectionné: \(viewModel.storeVille.ville.city)")
 							.font(.footnote)
 							.foregroundStyle(.secondary)				
 					}
@@ -299,7 +299,7 @@ struct ProductionEnergie: View {
                 //sheet 2: celle pour la map
                 .sheet(isPresented: $viewModel.showMapSheet){
 					
-                    LocMapSheet(ville: viewModel.ville, userLocation: viewModel.locationManager.userLocation) { newVille in
+                    LocMapSheet(ville: viewModel.storeVille.ville, userLocation: viewModel.locationManager.userLocation) { newVille in
                         Task{
                             viewModel.isLoading = true
                             defer { viewModel.isLoading = false }
@@ -319,7 +319,7 @@ struct ProductionEnergie: View {
 
                     if let total = viewModel.totalKWh {
 
-                        Text("À \(viewModel.ville.city), votre installation produirait environ")
+                        Text("À \(viewModel.storeVille.ville.city), votre installation produirait environ")
                             .multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity)
                             .padding(.top, 15)

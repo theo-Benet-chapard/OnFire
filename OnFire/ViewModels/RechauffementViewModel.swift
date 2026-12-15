@@ -20,7 +20,7 @@ final class RechauffementViewModel {
     var temp: [(key: String, value: Double)]? = nil
     
     //struct et var pour affichage et recherche
-    var ville: Ville
+    let store: VilleGlobal
     var searchText: String = ""
     private let nasa = NasaService()
     private let nominatim = NominatimService()
@@ -62,7 +62,7 @@ final class RechauffementViewModel {
 			.number.precision(.fractionLength(1))
 				.sign(strategy: .always(includingZero: false)))
 
-		return "À \(ville.city), la température moyenne a évolué de \(ecart) °C entre la période \(debut.first!.key.prefix(4))–\(debut.last!.key.prefix(4)) et la période \(fin.first!.key.prefix(4))–\(fin.last!.key.prefix(4)). *"
+        return "À \(self.store.ville.city), la température moyenne a évolué de \(ecart) °C entre la période \(debut.first!.key.prefix(4))–\(debut.last!.key.prefix(4)) et la période \(fin.first!.key.prefix(4))–\(fin.last!.key.prefix(4)). *"
 	}
 	
     //valeur par def si la loc echoue
@@ -70,28 +70,18 @@ final class RechauffementViewModel {
     private let lat_def: Double = 47.902964
 
     // Initialisation corrigée (toutes les propriétés sont initialisées avant d'utiliser des méthodes)
-    init(ville: Ville = Ville(lat: "47.902964", lon: "1.909251", city: "Orléans")) {
-        self.ville = ville
-        self.searchText = ville.city
+    init(storeD: VilleGlobal) {
+        self.store = storeD
+        self.searchText = self.store.ville.city
         self.cameraPosition = .region(
             MKCoordinateRegion(
                 center: CLLocationCoordinate2D(
-                    latitude: Double(ville.lat) ?? 47.902964,
-                    longitude: Double(ville.lon) ?? 1.909251
+                    latitude: Double(self.store.ville.lat) ?? 47.902964,
+                    longitude: Double(self.store.ville.lon) ?? 1.909251
                 ),
                 span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
             )
         )
-    }
-
-    func chargerVille() async {
-        isLoading = true
-        defer { isLoading = false }
-        do {
-            (temp, dif) = try await nasa.getRechauffementVille(ville: ville, date: String(selectedYear))
-        } catch {
-            print("Erreur chargement initial NASA : \(error)")
-        }
     }
     
     func villeDispo(){
@@ -119,8 +109,9 @@ final class RechauffementViewModel {
         defer{ isLoading = false }
         do{
             if let fetchedVille = try await nominatim.getVilleParCoordonnees(lat: lat, lon: lon) {
-                ville = fetchedVille
-                (temp, dif) = try await nasa.getRechauffementVille(ville: ville, date: String(selectedYear))
+                self.store.ville = fetchedVille
+                print(fetchedVille)
+                (temp, dif) = try await nasa.getRechauffementVille(ville: self.store.ville, date: String(selectedYear))
                 majCamera()
             }
         }catch{
@@ -137,8 +128,8 @@ final class RechauffementViewModel {
             defer{ isLoading = false }
             
             do{
-                ville = newVille
-                (temp, dif) = try await nasa.getRechauffementVille(ville: ville, date: String(selectedYear))
+                self.store.ville = newVille
+                (temp, dif) = try await nasa.getRechauffementVille(ville: self.store.ville, date: String(selectedYear))
                 try? await Task.sleep(for: .milliseconds(200))
                 guard !Task.isCancelled else { return }
                 majCamera()
@@ -155,8 +146,8 @@ final class RechauffementViewModel {
         cameraPosition = .region(
             MKCoordinateRegion(
                 center: CLLocationCoordinate2D(
-                    latitude: Double(ville.lat) ?? lat_def,
-                    longitude: Double(ville.lon) ?? lon_def
+                    latitude: Double(self.store.ville.lat) ?? lat_def,
+                    longitude: Double(self.store.ville.lon) ?? lon_def
                 ),
                 span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
             )

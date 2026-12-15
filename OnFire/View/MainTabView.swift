@@ -26,9 +26,9 @@ enum AppTab: String, CaseIterable, Hashable{
 struct MainTabView: View {
     @State private var selectedTab: AppTab = .home
     @State private var showMenu = false
-    @State private var selectedVille = Ville(lat: "47.902964", lon: "1.909251", city: "Orléans")
 
 	@State private var store = LienEnergie()
+    @State private var storeVille = VilleGlobal()
 
 
     var body: some View {
@@ -50,10 +50,10 @@ struct MainTabView: View {
                 }
                 
                 ZStack {
-                    RechauffementVille(ville: selectedVille).id(selectedVille.city).tabPage(selectedTab == .home)
-                    ProductionEnergie(storeD: store).tabPage(selectedTab == .production)
-                    RendementToitSolaire(storeD: store).tabPage(selectedTab == .rendement)
-                    FeuxForet(ville: selectedVille).id(selectedVille.city).tabPage(selectedTab == .feux)
+                    RechauffementVille(storeD: storeVille).id(storeVille.ville.city).tabPage(selectedTab == .home)
+                    ProductionEnergie(storeD: store,storeVille: storeVille).tabPage(selectedTab == .production)
+                    RendementToitSolaire(storeD: store,storeVille: storeVille).tabPage(selectedTab == .rendement)
+                    FeuxForet(storeD: storeVille).id(storeVille.ville.city).tabPage(selectedTab == .feux)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
@@ -61,7 +61,7 @@ struct MainTabView: View {
                 NavBar(selectedTab: $selectedTab)
             }
             // Menu Hamburger avec les favories
-            SideMenuView(isShowing: $showMenu, selectedVille: $selectedVille)
+            SideMenuView(isShowing: $showMenu, selectedVille: $storeVille.ville)
         }
     }
 }

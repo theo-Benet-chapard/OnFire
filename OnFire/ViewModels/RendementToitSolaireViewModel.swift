@@ -23,7 +23,7 @@ final class RendementToitSolaireViewModel {
 		var isLoading = false
     
     // Struct et variables pour affichage et recherche
-		var ville: Ville
+        let storeVille: VilleGlobal
 		var searchText: String = ""
 		private let nominatim = NominatimService()
     
@@ -111,14 +111,14 @@ final class RendementToitSolaireViewModel {
 		
 
     // Initialisation corrigée
-    init(ville: Ville = Ville(lat: "47.902964", lon: "1.909251", city: "Orléans"), stored: LienEnergie) {
-        self.ville = ville
-        self.searchText = ville.city
+    init(stored: LienEnergie, storeD: VilleGlobal) {
+        self.storeVille = storeD
+        self.searchText = self.storeVille.ville.city
         self.cameraPosition = .region(
             MKCoordinateRegion(
                 center: CLLocationCoordinate2D(
-                    latitude: Double(ville.lat) ?? 47.902964,
-                    longitude: Double(ville.lon) ?? 1.909251
+                    latitude: Double(self.storeVille.ville.lat) ?? 47.902964,
+                    longitude: Double(self.storeVille.ville.lon) ?? 1.909251
                 ),
                 span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
             )

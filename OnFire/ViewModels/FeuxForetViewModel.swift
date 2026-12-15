@@ -29,7 +29,7 @@ final class FeuxForetViewModel{
 		feux.count
 	}	
 	
-    var ville: Ville
+    let store: VilleGlobal
     var isLoading = false
     var villesDisponibles: [Ville] = []
     
@@ -51,14 +51,14 @@ final class FeuxForetViewModel{
     var userInput = ""
 
 
-    init(ville: Ville = Ville(lat: "47.902964", lon: "1.909251", city: "Orléans")) {
-        self.ville = ville
-        self.form = Recherche(villeName: ville.city, dateDebut: Date(), dateFin: Date())
+    init(storeD: VilleGlobal) {
+        self.store = storeD
+        self.form = Recherche(villeName: self.store.ville.city, dateDebut: Date(), dateFin: Date())
         self.cameraPosition = .region(
             MKCoordinateRegion(
                 center: CLLocationCoordinate2D(
-                    latitude: Double(ville.lat) ?? 47.902964,
-                    longitude: Double(ville.lon) ?? 1.909251
+                    latitude: Double(self.store.ville.lat) ?? 47.902964,
+                    longitude: Double(self.store.ville.lon) ?? 1.909251
                 ),
                 span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
             )
@@ -99,8 +99,8 @@ final class FeuxForetViewModel{
                 let strDebut = formatter.string(from: form.dateDebut)
                 let strFin = formatter.string(from: form.dateFin)
                 
-                ville = newVille
-                feux = try await nasaFirm.getFeux(ville: ville, debut: strDebut, fin: strFin)
+                self.store.ville = newVille
+                feux = try await nasaFirm.getFeux(ville: self.store.ville, debut: strDebut, fin: strFin)
                 try? await Task.sleep(for: .milliseconds(750))
                 guard !Task.isCancelled else { return }
                 majCamera()
@@ -120,7 +120,7 @@ final class FeuxForetViewModel{
         defer{ isLoading = false }
         do{
             if let fetchedVille = try await nominatim.getVilleParCoordonnees(lat: lat, lon: lon) {
-                ville = fetchedVille
+                self.store.ville = fetchedVille
                 form.villeName = fetchedVille.city
                 form.dateDebut = Date()
                 form.dateFin = Date()
@@ -132,31 +132,16 @@ final class FeuxForetViewModel{
     }
 
     func majCamera(){
-		
         cameraPosition = .region(
             MKCoordinateRegion(
                 center: CLLocationCoordinate2D(
-                    latitude: Double(ville.lat) ?? lat_def,
-                    longitude: Double(ville.lon) ?? lon_def
+                    latitude: Double(self.store.ville.lat) ?? lat_def,
+                    longitude: Double(self.store.ville.lon) ?? lon_def
                 ),
                 span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
             )
 			
         )
-		
-    }
-
-    func zoom(factor: Double){
-		
-        guard var camera = currentCamera else { return }
-		
-        camera.distance = min(max(camera.distance * factor, 200), 40_000_000)
-		
-        withAnimation(.easeInOut(duration: 0.3)){
-			
-            cameraPosition = .camera(camera)
-			
-        }
 		
     }
 }

@@ -5,9 +5,6 @@ import SwiftData
 
 struct FeuxForet: View{
 	
-	//@State private var cameraPositionMF: MapCameraPosition
-	//@State private var currentCameraMF: MapCamera?
-	
 	// Variable pour les favoris
     @Environment(\.modelContext) private var context
     @Query private var favoris: [VilleFavorite]
@@ -16,8 +13,8 @@ struct FeuxForet: View{
 
 	@State private var mapPleinEcran = false
 
-    init(ville: Ville = Ville(lat: "47.902964", lon: "1.909251", city: "Orléans")) {
-        _vm_feux = State(initialValue: FeuxForetViewModel(ville: ville))
+    init(storeD: VilleGlobal) {
+        _vm_feux = State(initialValue: FeuxForetViewModel(storeD: storeD))
     }
 
     var body: some View{
@@ -99,17 +96,17 @@ struct FeuxForet: View{
 
 					Button{
 						
-						let nouveauFavori = VilleFavorite(city: vm_feux.ville.city, lat: vm_feux.ville.lat, lon: vm_feux.ville.lon)
+                        let nouveauFavori = VilleFavorite(city: vm_feux.store.ville.city, lat: vm_feux.store.ville.lat, lon: vm_feux.store.ville.lon)
 							context.insert(nouveauFavori) // Ajoute aux favoris
 					}label:{
-						let estFavori = favoris.contains(where: { $0.city == vm_feux.ville.city })
+                        let estFavori = favoris.contains(where: { $0.city == vm_feux.store.ville.city })
 						Image(systemName: estFavori ? "star.fill" : "star")
 							.accessibilityLabel(Text("Étoile"))
 							.foregroundStyle(estFavori ? .yellow : .gray)
 							.font(.title3)
 					}							
 					
-					Text("Sélectionné: \(vm_feux.ville.city)")
+                    Text("Sélectionné: \(vm_feux.store.ville.city)")
 						.font(.footnote)
 						.foregroundStyle(.secondary)				
 				}
@@ -136,7 +133,7 @@ struct FeuxForet: View{
             }
 			 //sheet 2: celle pour la map
             .sheet(isPresented: $vm_feux.showMapSheet){
-                LocMapSheet(ville: vm_feux.ville, userLocation: vm_feux.locationManager.userLocation){ newVille in
+                LocMapSheet(ville: vm_feux.store.ville, userLocation: vm_feux.locationManager.userLocation){ newVille in
 				
                     Task{
 						
@@ -228,33 +225,17 @@ struct FeuxForet: View{
             }
 			
         }
-        .onChange(of: vm_feux.locationManager.userLocation){ oldLocation, newLocation in
-		
-            if let userLoc = newLocation, !vm_feux.hasInitializedLocation{
-				
-                vm_feux.hasInitializedLocation = true
-				
-                Task{
-					
-                    await vm_feux.localisationUser(lat: userLoc.latitude, lon: userLoc.longitude)
-					
-                }
-				
-            }
-			
-        }
     }
 	
 	//============================================ MAP FEUX ============================================
 	
 	//la carte des feux
 	private var carteFeux: some View{
-		
 		Map(position: $vm_feux.cameraPosition){
                     
 			UserAnnotation()
 			
-			Marker(vm_feux.ville.city, coordinate: CLLocationCoordinate2D(latitude: Double(vm_feux.ville.lat) ?? 47.902964, longitude: Double(vm_feux.ville.lon) ?? 1.909251))
+            Marker(vm_feux.store.ville.city, coordinate: CLLocationCoordinate2D(latitude: Double(vm_feux.store.ville.lat) ?? 47.902964, longitude: Double(vm_feux.store.ville.lon) ?? 1.909251))
 				.tint(.red)
 			
 			ForEach(vm_feux.feux){ feu in
@@ -273,13 +254,13 @@ struct FeuxForet: View{
 			}
 			
 		}
-		//boutons pour recentrer la carte 
+		//boutons pour recentrer la carte
 		.overlay(alignment: .bottomLeading){
 			
 			VStack(spacing: 0){
 				
 				Button{
-				   //centerOnUser()
+				   centerOnUser()
 				}label:{
 					Image(systemName: "person.badge.location")
 						.accessibilityLabel("Personne avec flèche")
@@ -289,7 +270,7 @@ struct FeuxForet: View{
 				Divider().frame(width: 44)
 				
 				Button{
-				   //centerOnSelection()
+				   centerOnSelection()
 				}label:{
 					Image(systemName: "target")
 						.accessibilityLabel("Cible")
@@ -310,7 +291,7 @@ struct FeuxForet: View{
 			VStack(spacing: 0){
 				
 				Button{
-					//zoomMF(factor: 0.5)
+					zoom(factor: 0.5)
 				}label:{
 					Image(systemName: "plus.magnifyingglass")
 						.accessibilityLabel("Loupe avec un plus à l'intérieur")
@@ -320,7 +301,7 @@ struct FeuxForet: View{
 				Divider().frame(width: 44)
 				
 				Button{
-					//zoomMF(factor: 2)
+					zoom(factor: 2)
 				}label:{
 					Image(systemName: "minus.magnifyingglass")
 						.accessibilityLabel("Loupe avec un moins à l'intérieur")
@@ -340,9 +321,42 @@ struct FeuxForet: View{
 			vm_feux.currentCamera = context.camera
 			
 		}
-	
-		
 	}
+    
+    private func zoom(factor: Double) {
+            guard let cam = vm_feux.currentCamera else { return }
+            withAnimation {
+                vm_feux.cameraPosition = .camera(MapCamera(
+                    centerCoordinate: cam.centerCoordinate,
+                    distance: cam.distance * factor,
+                    heading: cam.heading,
+                    pitch: cam.pitch
+                ))
+            }
+        }
+        
+        private func centerOnUser() {
+            guard let user = vm_feux.locationManager.userLocation else { return }
+            withAnimation {
+                vm_feux.cameraPosition = .region(MKCoordinateRegion(
+                    center: user,
+                    span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
+                ))
+            }
+        }
+        
+        private func centerOnSelection() {
+            let coord = CLLocationCoordinate2D(
+                latitude: Double(vm_feux.store.ville.lat) ?? 47.902964,
+                longitude: Double(vm_feux.store.ville.lon) ?? 1.909251
+            )
+            withAnimation {
+                vm_feux.cameraPosition = .region(MKCoordinateRegion(
+                    center: coord,
+                    span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
+                ))
+            }
+        }
 	
 	//garde la meme vue quand on change fullscreen <-> normal
 	private func figerCamera(){
