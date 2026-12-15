@@ -25,7 +25,7 @@ class NominatimService{
               (200..<300).contains(http.statusCode) else {
             throw URLError(.badServerResponse)
         }
-        print(url)
+
         let result = try JSONDecoder().decode(Ville.self, from: data)
         return result
     }

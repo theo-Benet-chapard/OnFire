@@ -277,8 +277,12 @@ struct RechauffementVille: View{
 
                     HStack{
                         Button{
-                            let nouveauFavori = VilleFavorite(city: vm_rechauff.store.ville.city, lat: vm_rechauff.store.ville.lat, lon: vm_rechauff.store.ville.lon)
-                            context.insert(nouveauFavori) // Ajoute aux favoris
+                            if let favori = favoris.first(where: {$0.city == vm_rechauff.store.ville.city}){
+                                context.delete(favori)
+                            }else{
+                                let nouveauFavori = VilleFavorite(city: vm_rechauff.store.ville.city, lat: vm_rechauff.store.ville.lat, lon: vm_rechauff.store.ville.lon)
+                                context.insert(nouveauFavori)
+                            }
                         }label:{
                             let estFavori = favoris.contains(where: { $0.city == vm_rechauff.store.ville.city })
                             Image(systemName: estFavori ? "star.fill" : "star")

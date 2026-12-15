@@ -4,7 +4,7 @@ import CoreLocation
 import SwiftData
 
 struct FeuxForet: View{
-	
+	private var estActif = false
 	// Variable pour les favoris
     @Environment(\.modelContext) private var context
     @Query private var favoris: [VilleFavorite]
@@ -13,7 +13,8 @@ struct FeuxForet: View{
 
 	@State private var mapPleinEcran = false
 
-    init(storeD: VilleGlobal) {
+    init(storeD: VilleGlobal, estActif: Bool) {
+        self.estActif = estActif
         _vm_feux = State(initialValue: FeuxForetViewModel(storeD: storeD))
     }
 
@@ -222,9 +223,10 @@ struct FeuxForet: View{
                     .background(.ultraThinMaterial)
                     .cornerRadius(12)
 					
-            }.task {
-                vm_feux.majCamera()
             }
+        }.task(id:estActif){
+            guard estActif else{return}
+            vm_feux.majCamera()
         }
     }
 	

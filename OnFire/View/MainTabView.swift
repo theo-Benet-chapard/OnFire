@@ -53,7 +53,7 @@ struct MainTabView: View {
                     RechauffementVille(storeD: storeVille).tabPage(selectedTab == .home)
                     ProductionEnergie(storeD: store,storeVille: storeVille).tabPage(selectedTab == .production)
                     RendementToitSolaire(storeD: store,storeVille: storeVille).tabPage(selectedTab == .rendement)
-                    FeuxForet(storeD: storeVille).tabPage(selectedTab == .feux)
+                    FeuxForet(storeD: storeVille, estActif: selectedTab == .feux).tabPage(selectedTab == .feux)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
